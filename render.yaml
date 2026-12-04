@@ -6,8 +6,6 @@ services:
     runtime: docker
     plan: free                 # byt till starter eller högre för riktig drift (gratisplanen vilar vid inaktivitet)
     region: frankfurt          # EU-region, relevant för GDPR
-    dockerfilePath: ./server/Dockerfile
-    dockerContext: .
     healthCheckPath: /healthz
     envVars:
       - key: MODE

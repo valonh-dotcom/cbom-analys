@@ -12,7 +12,7 @@ VERIFY_SECRET="byt-till-en-lång-slumpmässig-sträng" go run .
 Kräver Go 1.25 eller senare. Med Docker (från repots rot):
 
 ```
-docker build -f server/Dockerfile -t cbom-server .
+docker build -t cbom-server .
 docker run -p 8080:8080 -e VERIFY_SECRET=... -e MODE=verified cbom-server
 ```
 
