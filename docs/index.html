@@ -48,6 +48,16 @@ pre,textarea{width:100%;font:13px/1.4 ui-monospace,Consolas,monospace;background
 pre{max-height:320px;overflow:auto;white-space:pre-wrap}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .note{color:var(--muted);font-size:.9rem}
+.status{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--infobg);color:var(--ink);text-align:left}
+.status[hidden]{display:none}
+.status .stxt{flex:1;overflow-wrap:anywhere}
+.status.err{background:var(--badbg);color:var(--bad);border-color:var(--bad)}
+.status.ok{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+.status>span:first-child{font-weight:700;flex:none;min-width:1em;text-align:center}
+.spin{display:inline-block;width:16px;height:16px;margin-top:3px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+button:disabled{opacity:.6;cursor:progress}
 .f a{color:var(--accent)}
 .inp{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 .f a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -65,6 +75,7 @@ pre{max-height:320px;overflow:auto;white-space:pre-wrap}
     <input id="target" type="text" placeholder="example.org eller https://example.org:8443" aria-label="Webbplats att skanna" style="flex:1 1 280px;font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)">
     <button class="primary" id="scan">Skanna</button>
   </div>
+  <div id="status" class="status" role="status" aria-live="polite" hidden></div>
   <p class="row" style="margin:8px 0 0"><label><input type="checkbox" id="pqc" checked> Testa även post-kvantkryptografi (PQC) <span class="note">– kräver OpenSSL 3.5 eller senare på din dator</span></label></p>
   <div id="apiBox" hidden>
     <p style="margin:8px 0 0"><label><input type="checkbox" id="consent"> Jag äger webbplatsen eller har tillstånd att skanna den, och godkänner <a href="/villkor.html" target="_blank" rel="noopener">villkoren</a>.</label></p>
@@ -93,7 +104,7 @@ pre{max-height:320px;overflow:auto;white-space:pre-wrap}
       <label class="btn primary">Välj filer<input id="file" type="file" accept=".json,application/json" multiple hidden></label>
       <button id="clear">Rensa resultat</button>
     </div>
-    <p class="msg" id="msg" role="status"></p>
+    <div id="msg" class="status" role="status" aria-live="polite" hidden></div>
   </div>
 </section>
 
@@ -207,7 +218,16 @@ function parseBom(bom,src){
 }
 
 /* ---------- Import ---------- */
-function msg(t,err){const m=$("#msg");m.textContent=t;m.className="msg"+(err?" err":"")}
+function show(el,t,kind){
+  if(!t){el.hidden=true;el.innerHTML="";return}
+  const k=kind===true?"err":(kind||"info");
+  const ic=k==="busy"?'<span class="spin" aria-hidden="true"></span>':'<span aria-hidden="true">'+({ok:"✓",err:"✕",info:"i"}[k]||"i")+'</span>';
+  el.className="status "+k;el.hidden=false;el.innerHTML=ic+'<span class="stxt">'+esc(t)+'</span>';
+  if(k==="err"||k==="ok"){try{el.scrollIntoView({block:"nearest",behavior:"smooth"})}catch(e){}}
+}
+function msg(t,err){show($("#msg"),t,err)}
+function smsg(t,kind){show($("#status"),t,kind)}
+function setBusy(b){const s=$("#scan");s.disabled=b;s.textContent=b?"Skannar…":"Skanna";s.setAttribute("aria-busy",b?"true":"false")}
 function addBom(j,name){
   if(j.bomFormat!=="CycloneDX") throw Error("bomFormat är inte CycloneDX");
   const found=parseBom(j,name);
@@ -249,73 +269,76 @@ try{fetch("/api/config").then(r=>r.ok?r.json():null).then(j=>{
   document.querySelector("footer").insertAdjacentHTML("beforeend",' <a href="/villkor.html">Villkor</a> · <a href="/integritet.html">Integritet</a> · <a href="/om-skannern.html">Om skannern</a>');
 }).catch(()=>{})}catch(e){}
 function showMail(h){
-  $("#mailBox").hidden=false;$("#mailStep1").hidden=false;$("#mailStep2").hidden=true;
+  $("#mailBox").hidden=false;$("#mailStep1").hidden=false;$("#mailStep2").hidden=true;$("#mName").focus();
   $("#mailHint").textContent=(API&&API.email_policy==="domain"?"Använd en e-postadress på webbplatsens domän, till exempel namn@"+h+". ":"")+"Vi skickar en engångskod till adressen. Ditt namn och din adress sparas i vår logg så att vi kan svara om webbplatsens ägare frågar vem som skannat.";
 }
 async function apiScan(){
   const raw=normTarget($("#target").value);
-  if(!raw){msg("Ange ett värdnamn, till exempel example.org.",true);return}
+  if(!raw){smsg("Ange ett värdnamn, till exempel example.org.",true);return}
   const [h,p]=raw.split(":");
-  if(p!=="443"){msg("Den publika tjänsten skannar bara port 443.",true);return}
-  if(!$("#consent").checked){msg("Bekräfta att du äger webbplatsen eller har tillstånd att skanna den.",true);return}
-  $("#mailBox").hidden=true;msg("Skannar "+h+" ... det kan ta upp till en minut.");$("#scan").disabled=true;
+  if(p!=="443"){smsg("Den publika tjänsten skannar bara port 443.",true);return}
+  if(!$("#consent").checked){smsg("Bekräfta att du äger webbplatsen eller har tillstånd att skanna den.",true);return}
+  $("#mailBox").hidden=true;smsg("Skannar "+h+" … det tar vanligtvis 20–40 sekunder. Lämna inte sidan.","busy");setBusy(true);
   try{
     const res=await post("/api/scan",{host:h,token:SESS[h]||""});
     if(!res.ok){
-      if(res.j.code==="email_required"){PEND={host:h};showMail(h);msg("Bekräfta din e-postadress för att skanna "+h+".");return}
-      msg(res.j.error||("Fel "+res.status),true);return;
+      if(res.j.code==="email_required"){PEND={host:h};showMail(h);smsg("Bekräfta din e-postadress för att skanna "+h+".");return}
+      smsg(res.j.error||("Fel "+res.status),true);return;
     }
     const j=res.j,src="skanning "+h,old=eps.filter(e=>e.src===src);
     boms=boms.filter(b=>!old.some(e=>(b.components||[]).includes(e.raw[0])));eps=eps.filter(e=>!old.includes(e));
-    msg(h+": "+addBom(j,src));cur=eps[eps.length-1].id;tab="det";render();
-  }catch(err){msg("Skanningen misslyckades: "+err.message,true)}
-  finally{$("#scan").disabled=false}
+    const n=addBom(j,src);cur=eps[eps.length-1].id;tab="det";render();smsg("✓ "+h+" är skannad ("+n+"). Resultatet visas nedan.","ok");$("#view").scrollIntoView({behavior:"smooth",block:"start"});
+  }catch(err){smsg("Skanningen misslyckades: "+err.message,true)}
+  finally{setBusy(false)}
 }
 $("#mSend").onclick=async()=>{
   if(!PEND)return;
   const name=$("#mName").value.trim(),email=$("#mEmail").value.trim();
-  if(!name||!email){msg("Fyll i namn och e-postadress.",true);return}
-  $("#mSend").disabled=true;
+  if(!name||!email){smsg("Fyll i namn och e-postadress.",true);return}
+  $("#mSend").disabled=true;smsg("Skickar kod …","busy");
   try{
     const res=await post("/api/verify/start",{host:PEND.host,name,email,consent:$("#consent").checked});
-    if(!res.ok){msg(res.j.error||("Fel "+res.status),true);return}
-    PEND.id=res.j.id;$("#mailStep2").hidden=false;msg("Vi har skickat en kod till "+email+". Den gäller i 15 minuter.");
-  }catch(err){msg("Kunde inte skicka koden: "+err.message,true)}
+    if(!res.ok){smsg(res.j.error||("Fel "+res.status),true);return}
+    PEND.id=res.j.id;$("#mailStep2").hidden=false;smsg("Vi har skickat en kod till "+email+". Den gäller i 15 minuter. Kolla även skräpposten.","ok");$("#mCode").focus();
+  }catch(err){smsg("Kunde inte skicka koden: "+err.message,true)}
   finally{$("#mSend").disabled=false}
 };
 $("#mConfirm").onclick=async()=>{
   if(!PEND||!PEND.id)return;
   const code=$("#mCode").value.trim();
-  if(!/^\d{6}$/.test(code)){msg("Ange den 6-siffriga koden.",true);return}
-  $("#mConfirm").disabled=true;
+  if(!/^\d{6}$/.test(code)){smsg("Ange den 6-siffriga koden.",true);return}
+  $("#mConfirm").disabled=true;smsg("Verifierar koden …","busy");
   try{
     const res=await post("/api/verify/confirm",{id:PEND.id,code});
-    if(!res.ok){msg(res.j.error||("Fel "+res.status),true);return}
+    if(!res.ok){smsg(res.j.error||("Fel "+res.status),true);return}
     SESS[PEND.host]=res.j.token;$("#mailBox").hidden=true;$("#mCode").value="";PEND=null;
     await apiScan();
-  }catch(err){msg("Verifieringen misslyckades: "+err.message,true)}
+  }catch(err){smsg("Verifieringen misslyckades: "+err.message,true)}
   finally{$("#mConfirm").disabled=false}
 };
 $("#scan").onclick=async()=>{
   if(API){return apiScan()}
   const t=normTarget($("#target").value);
-  if(!t){msg("Ange ett värdnamn, till exempel example.org eller example.org:8443.",true);return}
+  if(!t){smsg("Ange ett värdnamn, till exempel example.org eller example.org:8443.",true);return}
   const pq=$("#pqc").checked;
   if(!LOCAL){
     $("#cmdText").textContent='.\\Scan-Cbom.ps1 -Targets "'+t+'"'+(pq?" -ProbePqc":"")+" -OutFile cbom.json";
-    $("#cmd").hidden=false;msg("Kör kommandot i PowerShell och läs sedan in cbom.json nedan.");return;
+    $("#cmd").hidden=false;smsg("Kör kommandot i PowerShell och läs sedan in cbom.json nedan.");return;
   }
-  msg("Skannar "+t+" ...");$("#scan").disabled=true;
+  smsg("Skannar "+t+" …","busy");setBusy(true);
   try{
     const r=await fetch("/api/scan?target="+encodeURIComponent(t)+(pq?"&pqc=1":""));
     const j=await r.json();if(!r.ok)throw Error(j.error||r.status);
     const src="skanning "+t,old=eps.filter(e=>e.src===src);
     boms=boms.filter(b=>!old.some(e=>(b.components||[]).includes(e.raw[0])));eps=eps.filter(e=>!old.includes(e));
-    msg(t+": "+addBom(j,src));cur=eps[eps.length-1].id;tab="det";render();
-  }catch(err){msg("Skanningen misslyckades: "+err.message,true)}
-  $("#scan").disabled=false;
+    const n=addBom(j,src);cur=eps[eps.length-1].id;tab="det";render();smsg("✓ "+t+" är skannad ("+n+"). Resultatet visas nedan.","ok");$("#view").scrollIntoView({behavior:"smooth",block:"start"});
+  }catch(err){smsg("Skanningen misslyckades: "+err.message,true)}
+  setBusy(false);
 };
 $("#copyCmd").onclick=()=>{const t=$("#cmdText").textContent;try{navigator.clipboard.writeText(t)}catch(e){}$("#copyCmd").textContent="Kopierat"};
+
+$("#target").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#scan").click()}});
+$("#mCode").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#mConfirm").click()}});
 
 /* ---------- Rendering ---------- */
 const TABS=[["over","Översikt"],["det","Detalj"],["cmp","Jämför"],["exp","Export"]];

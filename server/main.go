@@ -427,9 +427,9 @@ func (b brevoMailer) send(ctx context.Context, to, subject, text string) error {
 		return err
 	}
 	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	detail, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 	if resp.StatusCode/100 != 2 {
-		return fmt.Errorf("e-postleverantören svarade %d", resp.StatusCode)
+		return fmt.Errorf("e-postleverantören svarade %d: %s", resp.StatusCode, strings.TrimSpace(string(detail)))
 	}
 	return nil
 }
@@ -507,6 +507,20 @@ func (s *server) allowN(key string, limit int, window time.Duration) bool {
 		}
 	}
 	return true
+}
+
+// refund ger tillbaka ett försök när e-postutskicket misslyckades av skäl som användaren inte rår över.
+func (s *server) refund(keys ...string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, k := range keys {
+		if n := len(s.rl[k]); n > 0 {
+			s.rl[k] = s.rl[k][:n-1]
+		}
+	}
+	if s.mailN > 0 {
+		s.mailN--
+	}
 }
 
 func (s *server) allowMailToday() bool {
@@ -602,7 +616,8 @@ func (s *server) handleVerifyStart(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "email_domain", "E-postadressen måste tillhöra webbplatsens domän, till exempel namn@"+host+".")
 		return
 	}
-	if !s.allowN("start:"+ipHash, 5, time.Hour) || !s.allowN("mail:"+s.mac("email:"+email)[:16], 3, time.Hour) {
+	startKey, mailKey := "start:"+ipHash, "mail:"+s.mac("email:"+email)[:16]
+	if !s.allowN(startKey, 5, time.Hour) || !s.allowN(mailKey, 3, time.Hour) {
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många begäranden om kod. Försök igen senare.")
 		return
 	}
@@ -616,6 +631,7 @@ func (s *server) handleVerifyStart(w http.ResponseWriter, r *http.Request) {
 	text := fmt.Sprintf("Din kod för att skanna %s med CBOM-analys är: %s\n\nKoden gäller i 15 minuter. Har du inte begärt den kan du bortse från det här meddelandet.\n", host, code)
 	if err := s.mail.send(ctx, email, "Din kod för CBOM-analys", text); err != nil {
 		log.Printf("kunde inte skicka e-post: %v", err)
+		s.refund(startKey, mailKey) // ett misslyckat utskick ska inte räknas mot användarens gräns
 		writeErr(w, http.StatusBadGateway, "mail_failed", "Kunde inte skicka e-post just nu. Försök igen senare.")
 		return
 	}

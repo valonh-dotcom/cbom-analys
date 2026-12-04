@@ -155,3 +155,14 @@ func TestCodeFormat(t *testing.T) {
 		}
 	}
 }
+
+func TestRefund(t *testing.T) {
+	s := newTestServer()
+	if !s.allowN("k", 1, time.Hour) || !s.allowMailToday() {
+		t.Fatal("första försöket ska tillåtas")
+	}
+	s.refund("k")
+	if !s.allowN("k", 1, time.Hour) || !s.allowMailToday() {
+		t.Fatal("efter återbetalning ska ett nytt försök tillåtas")
+	}
+}
