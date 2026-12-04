@@ -1,0 +1,3 @@
+# En domän per rad. Spärrar också alla underdomäner.
+# Lägg till domäner vars ägare bett om att inte skannas.
+# example.com

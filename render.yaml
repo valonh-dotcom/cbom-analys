@@ -1,0 +1,26 @@
+# Render Blueprint för cbom-server (publik skanningstjänst).
+# Skapa tjänsten: Render Dashboard -> New -> Blueprint -> välj det här repot.
+services:
+  - type: web
+    name: cbom-analys
+    runtime: docker
+    plan: free                 # byt till starter eller högre för riktig drift (gratisplanen vilar vid inaktivitet)
+    region: frankfurt          # EU-region, relevant för GDPR
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: MODE
+        value: verified        # öppet läge (open) först efter juridisk granskning
+      - key: VERIFY_SECRET
+        generateValue: true    # skapas en gång av Render. Ändra eller ta aldrig bort den efter lansering.
+      - key: TRUST_PROXY_HEADER
+        value: CF-Connecting-IP   # verifiera med /api/whoami, se RENDER.md
+      - key: ENABLE_WHOAMI
+        value: "true"          # sätt till false (eller ta bort) när klient-IP är verifierad
+      - key: CONTACT
+        sync: false            # fylls i i Render: din e-post för security.txt
+      - key: BLOCKLIST
+        sync: false            # valfritt: spärrade domäner, kommaseparerade
+      - key: LOG_HOSTS
+        value: "true"

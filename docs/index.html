@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CBOM-analys</title>
+<style>
+:root{--bg:#eef2f5;--panel:#fff;--ink:#14212b;--muted:#566874;--line:#d3dce3;--accent:#0b5c8a;--ok:#1b7a50;--okbg:#dff3e8;--warn:#8a5a00;--warnbg:#fbeccb;--bad:#a8231b;--badbg:#fbdcd8;--info:#4a5d6b;--infobg:#e3e9ee;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a22;--panel:#172530;--ink:#e6eef3;--muted:#98aab7;--line:#2b3d4a;--accent:#6db8e8;--ok:#6fd3a0;--okbg:#14392a;--warn:#f0c060;--warnbg:#3d2f0c;--bad:#ff9e94;--badbg:#46201c;--info:#a6b8c4;--infobg:#22313c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1a22;--panel:#172530;--ink:#e6eef3;--muted:#98aab7;--line:#2b3d4a;--accent:#6db8e8;--ok:#6fd3a0;--okbg:#14392a;--warn:#f0c060;--warnbg:#3d2f0c;--bad:#ff9e94;--badbg:#46201c;--info:#a6b8c4;--infobg:#22313c;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 56px}
+h1{font-size:2rem;margin:0 0 4px}h2{font-size:1.15rem;margin:0 0 8px}
+.lead{color:var(--muted);margin:0 0 20px;max-width:60ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:20px;text-align:center}
+.drop.over{border-color:var(--accent)}
+button,.btn{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:7px 14px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:700}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.msg{margin:10px 0 0;font-size:.95rem}.msg.err{color:var(--bad)}
+.counts{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.counts div{flex:1 1 140px;border-radius:8px;padding:12px 16px;font-size:2rem;font-weight:700;line-height:1.1}
+.counts small{display:block;font-size:.9rem;font-weight:400}
+.counts .ok{background:var(--okbg);color:var(--ok)}.counts .warn{background:var(--warnbg);color:var(--warn)}.counts .bad{background:var(--badbg);color:var(--bad)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 14px}
+.tabs button[aria-selected=true]{border-color:var(--accent);font-weight:700}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;color:var(--muted)}
+.link{border:0;background:none;padding:0;color:var(--accent);font-weight:700;text-decoration:underline}
+.b{display:inline-block;border-radius:99px;padding:1px 10px;font-size:.85rem;font-weight:700;white-space:nowrap}
+.b.ok,.f.ok b{color:var(--ok)}.b.ok{background:var(--okbg)}.b.warn,.f.warn b{color:var(--warn)}.b.warn{background:var(--warnbg)}
+.b.bad,.f.bad b{color:var(--bad)}.b.bad{background:var(--badbg)}.b.info,.f.info b{color:var(--info)}.b.info{background:var(--infobg)}
+.bar{display:inline-block;width:80px;height:8px;background:var(--infobg);border-radius:4px;vertical-align:middle;margin-right:6px;overflow:hidden}
+.bar i{display:block;height:100%}.bar i.ok{background:var(--ok)}.bar i.warn{background:var(--warn)}.bar i.bad{background:var(--bad)}
+ul.fl{list-style:none;padding:0;margin:0}
+.f{padding:8px 0 8px 12px;border-left:4px solid var(--line);margin-bottom:8px}
+.f.ok{border-color:var(--ok)}.f.warn{border-color:var(--warn)}.f.bad{border-color:var(--bad)}.f.info{border-color:var(--info)}
+.f span{display:block;color:var(--muted)}
+tr.diff td:first-child,tr.diff th{box-shadow:inset 4px 0 var(--accent)}
+pre,textarea{width:100%;font:13px/1.4 ui-monospace,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:10px}
+pre{max-height:320px;overflow:auto;white-space:pre-wrap}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.note{color:var(--muted);font-size:.9rem}
+.f a{color:var(--accent)}
+.f a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>CBOM-analys</h1>
+<p class="lead">Kartlägg kryptografin bakom en webbplats: TLS-versioner, certifikat och beredskap för post-kvantkryptografi (PQC). Du får en tydlig bedömning med rekommendationer och källor, och kan exportera resultatet som CycloneDX 1.6 (CBOM).</p>
+
+<section class="card">
+  <h2>Skanna en webbplats</h2>
+  <p class="note" style="margin:0 0 10px">Ange ett värdnamn eller en adress. Standardport är 443.</p>
+  <div class="row">
+    <input id="target" type="text" placeholder="example.org eller https://example.org:8443" aria-label="Webbplats att skanna" style="flex:1 1 280px;font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)">
+    <button class="primary" id="scan">Skanna</button>
+  </div>
+  <p class="row" style="margin:8px 0 0"><label><input type="checkbox" id="pqc" checked> Testa även post-kvantkryptografi (PQC) <span class="note">– kräver OpenSSL 3.5 eller senare på din dator</span></label></p>
+  <div id="apiBox" hidden>
+    <p style="margin:8px 0 0"><label><input type="checkbox" id="consent"> Jag äger webbplatsen eller har tillstånd att skanna den, och godkänner <a href="/villkor.html" target="_blank" rel="noopener">villkoren</a>.</label></p>
+    <div id="dnsBox" hidden class="card" style="margin:10px 0 0"><b>Bekräfta ägande med en DNS-post</b>
+      <p class="note">Lägg in följande TXT-post hos din DNS-leverantör. Posten fungerar som ägarens samtycke till att tjänsten skannar domänen, och du kan ta bort den när du vill.</p>
+      <pre id="dnsText"></pre></div>
+  </div>
+  <p class="note" id="scanNote"></p>
+  <div id="cmd" hidden><pre id="cmdText"></pre><button id="copyCmd">Kopiera kommando</button></div>
+</section>
+
+<section class="card">
+  <div class="drop" id="drop">
+    <h2>Läs in CBOM-filer</h2>
+    <p><b>Dra och släpp CycloneDX 1.6-filer (.json) här</b> eller välj dem från datorn.</p>
+    <p class="note">Fungerar med filer från Scan-Cbom.ps1 och andra CBOM i CycloneDX 1.6. Läs in flera filer för att jämföra endpoints. Filerna lämnar aldrig din webbläsare.</p>
+    <div class="row" style="justify-content:center">
+      <label class="btn primary">Välj filer<input id="file" type="file" accept=".json,application/json" multiple hidden></label>
+      <button id="clear">Rensa resultat</button>
+    </div>
+    <p class="msg" id="msg" role="status"></p>
+  </div>
+</section>
+
+<section id="app" hidden>
+  <div class="counts" id="counts"></div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div id="view"></div>
+</section>
+<footer class="note" style="margin-top:24px">CBOM-analys, testversion. Analysen sker lokalt i webbläsaren och inga uppgifter skickas vidare. Bedömningarna är vägledning och inga garantier eller juridiska krav. Skanna endast system du har tillstånd att testa.</footer>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const P=(c,n)=>((c.properties||[]).find(p=>p.name===n)||{}).value;
+const LBL={ok:"✓ Säker",warn:"! Varning",bad:"✕ Osäker",info:"i Info"};
+const badge=l=>`<span class="b ${l}">${LBL[l]}</span>`;
+let boms=[],eps=[],sel=new Set(),cur=null,tab="over",out="";
+
+/* ---------- Referenser och rekommendationer ---------- */
+const REF={
+ sp80052:{t:"NIST SP 800-52 Rev. 2",u:"https://csrc.nist.gov/pubs/sp/800/52/r2/final"},
+ rfc8996:{t:"RFC 8996",u:"https://www.rfc-editor.org/rfc/rfc8996"},
+ rfc9325:{t:"RFC 9325 (BCP 195)",u:"https://www.rfc-editor.org/rfc/rfc9325"},
+ rfc8446:{t:"RFC 8446 (TLS 1.3)",u:"https://www.rfc-editor.org/rfc/rfc8446"},
+ rfc7465:{t:"RFC 7465 (RC4)",u:"https://www.rfc-editor.org/rfc/rfc7465"},
+ rfc5280:{t:"RFC 5280 (X.509)",u:"https://www.rfc-editor.org/rfc/rfc5280"},
+ cabf:{t:"CA/Browser Forum Baseline Requirements",u:"https://cabforum.org/working-groups/server/baseline-requirements/"},
+ sp800131a:{t:"NIST SP 800-131A Rev. 2",u:"https://csrc.nist.gov/pubs/sp/800/131/a/r2/final"},
+ sp80057:{t:"NIST SP 800-57 Part 1 Rev. 5",u:"https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final"},
+ fips203:{t:"NIST FIPS 203 (ML-KEM)",u:"https://csrc.nist.gov/pubs/fips/203/final"},
+ fips204:{t:"NIST FIPS 204 (ML-DSA)",u:"https://csrc.nist.gov/pubs/fips/204/final"},
+ ir8547:{t:"NIST IR 8547",u:"https://csrc.nist.gov/pubs/ir/8547/final"}
+};
+const META={
+ "Ingen TLS-förhandling lyckades":{r:"Kontrollera att tjänsten är igång, att porten är rätt och att brandväggen släpper igenom skannern. Verifiera sedan med openssl s_client eller en annan skanner.",k:[]},
+ "Föråldrade TLS-versioner":{r:"Ställ in lägsta TLS-version till 1.2 (helst bara 1.2 och 1.3) i webbserver eller lastbalanserare.",k:["rfc8996","sp80052","rfc9325"]},
+ "TLS 1.3 stöds":{k:["rfc8446"]},
+ "TLS 1.3 saknas":{r:"Aktivera TLS 1.3 i webbserver eller lastbalanserare. Det krävs också för hybrid PQC-nyckelutbyte.",k:["sp80052","rfc8446"]},
+ "Svag cipher suite":{r:"Ta bort RC4, 3DES, NULL, EXPORT och MD5-baserade suiter. Använd AEAD: TLS 1.3-suiter, eller TLS 1.2 med ECDHE och AES-GCM eller ChaCha20-Poly1305.",k:["rfc9325","rfc7465","sp80052"]},
+ "CBC-baserad cipher suite":{r:"Sätt AEAD-suiter (AES-GCM, ChaCha20-Poly1305) först och inaktivera CBC om era klienter tillåter det.",k:["rfc9325","sp80052"]},
+ "Certifikatet har gått ut":{r:"Förnya certifikatet omedelbart och automatisera förnyelsen, till exempel med ACME.",k:["rfc5280","cabf"]},
+ "Certifikatet går snart ut":{r:"Förnya i god tid och automatisera med ACME. Maximal giltighetstid för publika TLS-certifikat minskar stegvis enligt CA/Browser Forum, så manuell hantering blir allt svårare.",k:["cabf"]},
+ "För kort RSA-nyckel":{r:"Utfärda ett nytt certifikat med RSA-3072 eller ECDSA P-256/P-384.",k:["sp80057","sp800131a"]},
+ "För kort EC-nyckel":{r:"Utfärda ett nytt certifikat med minst ECDSA P-256.",k:["sp80057","sp800131a"]},
+ "Nyckelstyrka är godtagbar":{k:["sp80057"]},
+ "Svag signaturalgoritm":{r:"Utfärda ett nytt certifikat signerat med SHA-256 eller starkare.",k:["sp800131a","cabf"]},
+ "Kvantsårbar certifikatnyckel":{r:"Inventera var RSA och ECDSA används (CBOM) och planera migrering till ML-DSA när certifikatekosystemet stöder det. Börja med nyckelutbytet.",k:["ir8547","fips204"]},
+ "Hybrid PQC stöds":{k:["fips203","ir8547"]},
+ "Hybrid PQC saknas":{r:"Aktivera hybrid X25519MLKEM768 (kräver TLS 1.3 och OpenSSL 3.5 eller senare, eller motsvarande i er proxy). Prioritera tjänster som skyddar data med lång sekretess.",k:["fips203","ir8547"]},
+ "PQC är inte testad":{r:"Skanna igen med PQC-testet påslaget (kräver OpenSSL 3.5 eller senare).",k:["ir8547"]}
+};
+const fHtml=x=>`<li class="f ${x.l}"><b>${LBL[x.l]}: ${esc(x.t)}</b><span>${esc(x.w)}</span>${x.r?`<span><strong>Rekommendation:</strong> ${esc(x.r)}</span>`:""}${x.k&&x.k.length?`<span>Referenser: ${x.k.map(k=>`<a href="${REF[k].u}" target="_blank" rel="noopener noreferrer">${esc(REF[k].t)}</a>`).join(" · ")}</span>`:""}</li>`;
+const xrefs=e=>{const r=[...new Set(e.f.filter(x=>x.l!=="ok").flatMap(x=>x.k||[]))].map(k=>({type:"documentation",url:REF[k].u,comment:REF[k].t}));return r.length?r:undefined};
+
+/* ---------- Bedömning ---------- */
+function assess(e){
+  const f=[],add=(l,t,w)=>f.push({l,t,w});
+  if(!e.tls.length) add("bad","Ingen TLS-förhandling lyckades","Skannern fick ingen lyckad handskakning. Tjänsten kan vara nere, blockerad av brandvägg eller kräva en annan konfiguration.");
+  else{
+    if(e.legacy) add("bad","Föråldrade TLS-versioner (1.0/1.1)","Har kända svagheter och är fasade ut enligt RFC 8996. Stäng av dem.");
+    if(e.tls.includes("1.3")) add("ok","TLS 1.3 stöds","Modernaste protokollet, med starkare grundinställningar och krav för hybrid PQC.");
+    else add("warn","TLS 1.3 saknas","Utan TLS 1.3 kan hybrid PQC-nyckelutbyte inte användas.");
+    const ci=[...new Set(e.protos.map(p=>p.cipher))].join(" ");
+    if(/RC4|3DES|NULL|EXPORT|MD5/i.test(ci)) add("bad","Svag cipher suite","Minst en förhandlad suite använder en algoritm som anses bruten eller för svag.");
+    else if(/CBC/i.test(ci)) add("warn","CBC-baserad cipher suite","CBC-suiter är känsliga för padding-attacker. Föredra AEAD som AES-GCM eller ChaCha20.");
+  }
+  const c=e.cert;
+  if(c){
+    const d=Math.floor((Date.parse(c.to)-Date.now())/864e5);
+    if(d<0) add("bad","Certifikatet har gått ut","Utgick för "+(-d)+" dagar sedan. Klienter varnar eller nekar anslutning.");
+    else if(d<=60) add("warn","Certifikatet går snart ut","Giltigt i "+d+" dagar till. Förnya i god tid, helst med automatisk förnyelse.");
+    else add("ok","Certifikatet är giltigt","Går ut om "+d+" dagar ("+c.to.slice(0,10)+").");
+    const rsa=/^RSA/.test(c.key),bits=c.bits||0;
+    if(rsa&&bits&&bits<2048) add("bad","För kort RSA-nyckel ("+bits+" bit)","Under 2048 bit anses inte längre säkert.");
+    else if(!rsa&&bits&&bits<256) add("bad","För kort EC-nyckel ("+bits+" bit)","Under 256 bit ger otillräcklig säkerhetsnivå.");
+    else add("ok","Nyckelstyrka är godtagbar ("+c.key+")","Uppfyller dagens miniminivå för klassisk kryptografi.");
+    if(/sha1|md5/i.test(c.sig)) add("bad","Svag signaturalgoritm ("+c.sig+")","SHA-1 och MD5 är kollisionsbrutna och accepteras inte av moderna klienter.");
+    if(c.qv) add("info","Kvantsårbar certifikatnyckel","RSA och ECDSA kan brytas av en framtida kvantdator. Signaturer är mindre brådskande än nyckelutbyte, men planera migrering.");
+  }
+  if(e.pqc==="supported") add("ok","Hybrid PQC stöds (X25519MLKEM768)","Trafiken skyddas även mot att spelas in nu och dekrypteras senare.");
+  else if(e.pqc==="not-supported") add("warn","Hybrid PQC saknas","Trafik kan spelas in idag och dekrypteras när kvantdatorer finns (harvest now, decrypt later).");
+  else add("warn","PQC är inte testad","Kör Scan-Cbom.ps1 med -ProbePqc (kräver OpenSSL 3.5 eller senare) för att få en bedömning.");
+  f.forEach(x=>{const m=META[x.t.replace(/\s*\(.*\)$/,"")];if(m){x.r=m.r;x.k=m.k}});
+  e.f=f;
+  const n=l=>f.filter(x=>x.l===l).length;
+  e.status=n("bad")?"bad":n("warn")?"warn":"ok";
+  e.score=Math.max(0,100-30*n("bad")-10*n("warn"));
+}
+
+/* ---------- Tolkning av CycloneDX ---------- */
+function parseBom(bom,src){
+  const by={},dep={};
+  (bom.components||[]).forEach(c=>by[c["bom-ref"]]=c);
+  (bom.dependencies||[]).forEach(d=>dep[d.ref]=d.dependsOn||[]);
+  const at=c=>c.cryptoProperties&&c.cryptoProperties.assetType;
+  return (bom.components||[]).filter(c=>c.type==="application"&&P(c,"cbom-scan:tls-versions")!==undefined).map(h=>{
+    const rs=(dep[h["bom-ref"]]||[]).map(r=>by[r]).filter(Boolean);
+    const protos=rs.filter(c=>at(c)==="protocol").map(c=>{const p=c.cryptoProperties.protocolProperties||{};return{v:p.version,cipher:(p.cipherSuites||[]).map(c=>c.name).join(", "),dep:P(c,"cbom-scan:deprecated")==="true"}}).sort((a,b)=>b.v.localeCompare(a.v));
+    const cc=rs.find(c=>at(c)==="certificate"),cp=cc&&cc.cryptoProperties.certificateProperties;
+    let cert=null;
+    if(cp){
+      const sig=by[cp.signatureAlgorithmRef]||{},k=by[cp.subjectPublicKeyRef]||{};
+      const kp=(k.cryptoProperties||{}).relatedCryptoMaterialProperties||{},ka=by[kp.algorithmRef]||{};
+      cert={subject:cp.subjectName,issuer:cp.issuerName,from:cp.notValidBefore||"",to:cp.notValidAfter||"",sig:sig.name||"okänd",key:ka.name||"okänd",bits:kp.size,qv:P(ka,"cbom-scan:quantum-vulnerable")==="true"};
+    }
+    const tls=(P(h,"cbom-scan:tls-versions")||"").split(",").filter(Boolean);
+    const e={id:src+"|"+h.name,name:h.name,src,tls,legacy:P(h,"cbom-scan:legacy-tls")==="true"||tls.some(v=>v<"1.2"),pqc:P(h,"cbom-scan:pqc-hybrid-kex")||"not-tested",protos,cert,algos:rs.filter(c=>at(c)==="algorithm"),raw:[h,...rs]};
+    assess(e);return e;
+  });
+}
+
+/* ---------- Import ---------- */
+function msg(t,err){const m=$("#msg");m.textContent=t;m.className="msg"+(err?" err":"")}
+function addBom(j,name){
+  if(j.bomFormat!=="CycloneDX") throw Error("bomFormat är inte CycloneDX");
+  const found=parseBom(j,name);
+  if(!found.length) throw Error("hittade inga värdposter (application med cbom-scan:tls-versions)");
+  boms.push(j);eps.push(...found);
+  return found.length+" endpoints"+(j.specVersion!=="1.6"?" (specVersion "+j.specVersion+", väntade 1.6)":"");
+}
+async function load(files){
+  const res=[];
+  for(const f of files){try{res.push(f.name+": "+addBom(JSON.parse(await f.text()),f.name))}catch(err){res.push(f.name+": kunde inte läsas, "+err.message);msg(res.join(" | "),true);}}
+  if(eps.length){msg(res.join(" | "));render()}
+}
+$("#file").onchange=e=>load([...e.target.files]);
+const dz=$("#drop");
+dz.ondragover=e=>{e.preventDefault();dz.classList.add("over")};
+dz.ondragleave=()=>dz.classList.remove("over");
+dz.ondrop=e=>{e.preventDefault();dz.classList.remove("over");load([...e.dataTransfer.files])};
+$("#clear").onclick=()=>{boms=[];eps=[];sel.clear();cur=null;$("#app").hidden=true;msg("")};
+
+/* ---------- Skanna webbplats ---------- */
+const LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&location.protocol==="http:";
+function normTarget(s){
+  s=s.trim().replace(/^[a-z]+:\/\//i,"").replace(/[\/?#].*$/,"");
+  const m=s.match(/^([A-Za-z0-9._-]+)(?::(\d{1,5}))?$/);
+  return m?m[1]+":"+(m[2]||443):null;
+}
+$("#scanNote").textContent=LOCAL?"Skanningen körs lokalt på din dator. Skanna bara webbplatser du äger eller har tillstånd att testa.":"En webbläsare kan inte själv göra TLS-handskakningar, så skanningen sker lokalt. Hämta CbomApp-paketet från projektets Releases-sida, dubbelklicka på CbomApp.cmd och använd sidan som öppnas på http://localhost:8787. Alternativt kör du kommandot som visas här och läser in cbom.json nedan. Skanna bara webbplatser du äger eller har tillstånd att testa.";
+/* ---------- Publik tjänst (backend) ---------- */
+let API=null;
+try{fetch("/api/config").then(r=>r.ok?r.json():null).then(j=>{
+  if(!j||!j.mode)return;API=j;
+  $("#pqc").closest("p").hidden=true;$("#apiBox").hidden=false;
+  $("#scanNote").textContent=j.mode==="verified"?"Skanningen körs på vår server och bara mot webbplatser vars ägare har lagt in en DNS-post som godkänner det. Port 443 skannas.":"Skanningen körs på vår server. Skanna bara webbplatser du äger eller har tillstånd att testa. Port 443 skannas.";
+  document.querySelector("footer").insertAdjacentHTML("beforeend",' <a href="/villkor.html">Villkor</a> · <a href="/integritet.html">Integritet</a> · <a href="/om-skannern.html">Om skannern</a>');
+}).catch(()=>{})}catch(e){}
+async function apiScan(){
+  const raw=normTarget($("#target").value);
+  if(!raw){msg("Ange ett värdnamn, till exempel example.org.",true);return}
+  const [h,p]=raw.split(":");
+  if(p!=="443"){msg("Den publika tjänsten skannar bara port 443.",true);return}
+  if(!$("#consent").checked){msg("Bekräfta att du äger webbplatsen eller har tillstånd att skanna den.",true);return}
+  $("#dnsBox").hidden=true;msg("Skannar "+h+" ... det kan ta upp till en minut.");$("#scan").disabled=true;
+  try{
+    const r=await fetch("/api/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({host:h})});
+    const j=await r.json();
+    if(!r.ok){
+      if(j.code==="verification_required"){
+        let txt="Namn:  "+j.record_name+"\nTyp:   TXT\nVärde: "+j.record_value;
+        if(j.parent_record_name)txt+="\n\nAlternativt för hela domänen:\nNamn:  "+j.parent_record_name+"\nTyp:   TXT\nVärde: "+j.parent_record_value;
+        $("#dnsText").textContent=txt;$("#dnsBox").hidden=false;
+        msg("Lägg in DNS-posten nedan och klicka Skanna igen. Det kan ta några minuter innan den syns.",true);
+      }else msg(j.error||("Fel "+r.status),true);
+      return;
+    }
+    const src="skanning "+h,old=eps.filter(e=>e.src===src);
+    boms=boms.filter(b=>!old.some(e=>(b.components||[]).includes(e.raw[0])));eps=eps.filter(e=>!old.includes(e));
+    msg(h+": "+addBom(j,src));cur=eps[eps.length-1].id;tab="det";render();
+  }catch(err){msg("Skanningen misslyckades: "+err.message,true)}
+  finally{$("#scan").disabled=false}
+}
+$("#scan").onclick=async()=>{
+  if(API){return apiScan()}
+  const t=normTarget($("#target").value);
+  if(!t){msg("Ange ett värdnamn, till exempel example.org eller example.org:8443.",true);return}
+  const pq=$("#pqc").checked;
+  if(!LOCAL){
+    $("#cmdText").textContent='.\\Scan-Cbom.ps1 -Targets "'+t+'"'+(pq?" -ProbePqc":"")+" -OutFile cbom.json";
+    $("#cmd").hidden=false;msg("Kör kommandot i PowerShell och läs sedan in cbom.json nedan.");return;
+  }
+  msg("Skannar "+t+" ...");$("#scan").disabled=true;
+  try{
+    const r=await fetch("/api/scan?target="+encodeURIComponent(t)+(pq?"&pqc=1":""));
+    const j=await r.json();if(!r.ok)throw Error(j.error||r.status);
+    const src="skanning "+t,old=eps.filter(e=>e.src===src);
+    boms=boms.filter(b=>!old.some(e=>(b.components||[]).includes(e.raw[0])));eps=eps.filter(e=>!old.includes(e));
+    msg(t+": "+addBom(j,src));cur=eps[eps.length-1].id;tab="det";render();
+  }catch(err){msg("Skanningen misslyckades: "+err.message,true)}
+  $("#scan").disabled=false;
+};
+$("#copyCmd").onclick=()=>{const t=$("#cmdText").textContent;try{navigator.clipboard.writeText(t)}catch(e){}$("#copyCmd").textContent="Kopierat"};
+
+/* ---------- Rendering ---------- */
+const TABS=[["over","Översikt"],["det","Detalj"],["cmp","Jämför"],["exp","Export"]];
+const dleft=c=>c?Math.floor((Date.parse(c.to)-Date.now())/864e5):null;
+const cn=s=>((s||"").match(/CN=([^,]+)/)||[])[1]||s||"–";
+const bar=e=>`<span class="bar"><i class="${e.status}" style="width:${e.score}%"></i></span>${e.score}`;
+function render(){
+  $("#app").hidden=false;
+  const n=s=>eps.filter(e=>e.status===s).length;
+  $("#counts").innerHTML=[["ok","Säkra"],["warn","Bör ses över"],["bad","Osäkra"]].map(([s,t])=>`<div class="${s}">${n(s)}<small>${t}</small></div>`).join("");
+  $("#tabs").innerHTML=TABS.map(([k,t])=>`<button role="tab" aria-selected="${tab===k}" data-t="${k}">${t}</button>`).join("");
+  $("#tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+  $("#view").innerHTML={over:vOver,det:vDet,cmp:vCmp,exp:vExp}[tab]();
+  wire();
+}
+function vOver(){
+  const rows=[...eps].sort((a,b)=>a.score-b.score).map(e=>{const d=dleft(e.cert);return`<tr>
+  <td><input type="checkbox" data-sel="${esc(e.id)}" aria-label="Välj ${esc(e.name)} för jämförelse" ${sel.has(e.id)?"checked":""}></td>
+  <td><button class="link" data-open="${esc(e.id)}">${esc(e.name)}</button><div class="note">${esc(e.src)}</div></td>
+  <td>${badge(e.status)}</td><td>${bar(e)}</td><td>${esc(e.tls.join(", ")||"–")}</td>
+  <td>${e.cert?esc(e.cert.key)+"<div class='note'>"+(d<0?"utgånget":"går ut om "+d+" d")+"</div>":"–"}</td>
+  <td>${esc(e.pqc)}</td></tr>`}).join("");
+  return`<div class="card"><h2>Endpoints, svagast först</h2><div class="wrap"><table><thead><tr><th></th><th>Endpoint</th><th>Status</th><th>Betyg</th><th>TLS</th><th>Certifikat</th><th>PQC</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="note">Kryssa i två eller fler och öppna fliken Jämför. Betyg: 100 minus 30 per osäkert fynd och 10 per varning.</p></div>`;
+}
+function vDet(){
+  const e=eps.find(x=>x.id===cur)||[...eps].sort((a,b)=>a.score-b.score)[0];
+  cur=e.id;
+  const c=e.cert,algo=e.algos.map(a=>{const ap=(a.cryptoProperties||{}).algorithmProperties||{};return`<tr><td>${esc(a.name)}</td><td>${esc(ap.primitive)}</td><td>${esc(a.cryptoProperties.oid||"–")}</td><td>${P(a,"cbom-scan:quantum-vulnerable")==="true"?"Ja":"Nej"}</td></tr>`}).join("");
+  return`<div class="card"><h2>${esc(e.name)} ${badge(e.status)}</h2><p class="note">Fil: ${esc(e.src)}. Betyg ${e.score}/100. Referenserna är vägledning och inga juridiska krav.</p>
+  <div class="row" style="margin-bottom:12px"><button class="primary" data-xe="${esc(e.id)}">Ladda ner CBOM (CycloneDX 1.6 JSON)</button></div>
+  <ul class="fl">${e.f.map(fHtml).join("")}</ul></div>
+  <div class="card"><h2>Rådata</h2><div class="wrap"><table><tbody>
+  <tr><th>TLS-versioner</th><td>${e.protos.map(p=>"TLS "+esc(p.v)+" ("+esc(p.cipher)+")").join("<br>")||"Ingen"}</td></tr>
+  ${c?`<tr><th>Subject</th><td>${esc(c.subject)}</td></tr><tr><th>Utfärdare</th><td>${esc(c.issuer)}</td></tr><tr><th>Giltigt</th><td>${esc(c.from.slice(0,10))} till ${esc(c.to.slice(0,10))}</td></tr><tr><th>Nyckel</th><td>${esc(c.key)}${c.bits?", "+c.bits+" bit":""}</td></tr><tr><th>Signatur</th><td>${esc(c.sig)}</td></tr>`:"<tr><th>Certifikat</th><td>Saknas i skanningen</td></tr>"}
+  <tr><th>PQC (cbom-scan:pqc-hybrid-kex)</th><td>${esc(e.pqc)}</td></tr></tbody></table></div>
+  ${algo?`<h2 style="margin-top:16px">Algoritmer</h2><div class="wrap"><table><thead><tr><th>Namn</th><th>Primitive</th><th>OID</th><th>Kvantsårbar</th></tr></thead><tbody>${algo}</tbody></table></div>`:""}
+  <details style="margin-top:16px"><summary>Visa CycloneDX-JSON för denna endpoint</summary><pre>${esc(JSON.stringify(e.raw,null,2))}</pre></details></div>`;
+}
+function vCmp(){
+  const s=eps.filter(e=>sel.has(e.id));
+  if(s.length<2) return`<div class="card"><p>Välj minst två endpoints med kryssrutorna i Översikt för att jämföra dem.</p></div>`;
+  const rows=[["Status",e=>badge(e.status)],["Betyg",e=>bar(e)],["TLS-versioner",e=>esc(e.tls.join(", ")||"Ingen")],
+   ["Äldsta TLS",e=>esc(e.tls.length?e.tls[e.tls.length-1]:"–")],["Cipher (nyaste)",e=>esc((e.protos[0]||{}).cipher||"–")],
+   ["Utfärdare",e=>esc(e.cert?cn(e.cert.issuer):"–")],["Nyckel",e=>esc(e.cert?e.cert.key:"–")],["Signatur",e=>esc(e.cert?e.cert.sig:"–")],
+   ["Giltigt till",e=>e.cert?esc(e.cert.to.slice(0,10))+" ("+dleft(e.cert)+" d)":"–"],["PQC",e=>esc(e.pqc)],
+   ["Osäkra fynd",e=>esc(e.f.filter(x=>x.l==="bad").map(x=>x.t).join("; ")||"Inga")]];
+  const plain=h=>h.replace(/<[^>]+>/g,"");
+  const body=rows.map(([l,fn])=>{const v=s.map(fn);return`<tr class="${new Set(v.map(plain)).size>1?"diff":""}"><th>${l}</th>${v.map(x=>"<td>"+x+"</td>").join("")}</tr>`}).join("");
+  const r=[...s].sort((a,b)=>b.score-a.score||a.f.filter(x=>x.l==="bad").length-b.f.filter(x=>x.l==="bad").length),best=r[0],worst=r[r.length-1];
+  const why=(e,l)=>e.f.filter(x=>x.l===l).slice(0,3).map(x=>x.t.toLowerCase()).join(", ");
+  return`<div class="card"><h2>Slutsats</h2><p><b>${esc(best.name)}</b> har starkast position (betyg ${best.score})${why(best,"ok")?": "+esc(why(best,"ok")):""}.<br>
+  <b>${esc(worst.name)}</b> har svagast (betyg ${worst.score})${why(worst,"bad")||why(worst,"warn")?": "+esc(why(worst,"bad")||why(worst,"warn")):""}.</p></div>
+  <div class="card"><div class="wrap"><table><thead><tr><th></th>${s.map(e=>"<th>"+esc(e.name)+"</th>").join("")}</tr></thead><tbody>${body}</tbody></table></div>
+  <p class="note">Rader med blå markering skiljer sig mellan endpoints.</p></div>`;
+}
+function vExp(){
+  return`<div class="card"><h2>Exportera</h2><div class="row">
+  <button class="primary" data-x="cbom">Sammanslagen CBOM (JSON)</button><button data-x="json">Sammanfattning (JSON)</button><button data-x="csv">Sammanfattning (CSV)</button></div>
+  <p class="note">Texten visas nedan så att du kan kopiera den. Filen försöker också laddas ner, men det kan blockeras när sidan körs inbäddad.</p>
+  <textarea id="out" rows="14" readonly aria-label="Exporterad data">${esc(out)}</textarea>
+  <div class="row" style="margin-top:8px"><button id="copy">Kopiera</button></div></div>`;
+}
+function wire(){
+  document.querySelectorAll("[data-sel]").forEach(i=>i.onchange=()=>{i.checked?sel.add(i.dataset.sel):sel.delete(i.dataset.sel)});
+  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{cur=b.dataset.open;tab="det";render()});
+  document.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>doExport(b.dataset.x));
+  document.querySelectorAll("[data-xe]").forEach(b=>b.onclick=()=>doExport("ep",b.dataset.xe));
+  const c=$("#copy");if(c)c.onclick=()=>{const t=$("#out");t.select();try{navigator.clipboard.writeText(t.value)}catch(e){document.execCommand("copy")}c.textContent="Kopierat"};
+}
+
+/* ---------- Export ---------- */
+function summary(){return eps.map(e=>({endpoint:e.name,file:e.src,status:e.status,score:e.score,tls:e.tls.join(" "),pqc:e.pqc,certKey:e.cert?e.cert.key:"",certSignature:e.cert?e.cert.sig:"",certExpires:e.cert?e.cert.to.slice(0,10):"",findings:e.f.filter(x=>x.l!=="ok").map(x=>x.t).join("; "),recommendations:e.f.filter(x=>x.l!=="ok"&&x.r).map(x=>x.r).join(" | "),references:[...new Set(e.f.filter(x=>x.l!=="ok").flatMap(x=>(x.k||[]).map(k=>REF[k].u)))].join(" ")}))}
+function merged(){
+  const seen=new Set(),comps=[],deps=new Map(),comp=[];
+  boms.forEach(b=>{
+    (b.components||[]).forEach(c=>{if(seen.has(c["bom-ref"]))return;seen.add(c["bom-ref"]);const e=eps.find(x=>x.raw[0]===c);comps.push(e?Object.assign({},c,{externalReferences:xrefs(e),properties:(c.properties||[]).concat([{name:"cbom-analysis:status",value:e.status},{name:"cbom-analysis:score",value:String(e.score)}])}):c)});
+    (b.dependencies||[]).forEach(d=>{if(!deps.has(d.ref))deps.set(d.ref,d)});
+    comp.push(...(b.compositions||[]));
+  });
+  return{bomFormat:"CycloneDX",specVersion:"1.6",serialNumber:"urn:uuid:"+crypto.randomUUID(),version:1,metadata:{timestamp:new Date().toISOString().replace(/\.\d+Z/,"Z"),tools:{components:[{type:"application",name:"CBOM-analys",version:"0.1"}]}},components:comps,dependencies:[...deps.values()],compositions:comp};
+}
+function endpointBom(e){
+  const h=Object.assign({},e.raw[0],{externalReferences:xrefs(e),properties:(e.raw[0].properties||[]).concat([{name:"cbom-analysis:status",value:e.status},{name:"cbom-analysis:score",value:String(e.score)}])});
+  const rest=e.raw.slice(1);
+  return{bomFormat:"CycloneDX",specVersion:"1.6",serialNumber:"urn:uuid:"+crypto.randomUUID(),version:1,metadata:{timestamp:new Date().toISOString().replace(/\.\d+Z/,"Z"),tools:{components:[{type:"application",name:"CBOM-analys",version:"0.1"}]}},components:[h].concat(rest),dependencies:[{ref:h["bom-ref"],dependsOn:rest.map(c=>c["bom-ref"])}],compositions:[{aggregate:"incomplete",assemblies:[h["bom-ref"]]}]};
+}
+function doExport(k,id){
+  let name,text,mime="application/json";
+  if(k==="ep"){const e=eps.find(x=>x.id===id);name="cbom-"+e.name.replace(/[^\w.-]/g,"_")+".json";text=JSON.stringify(endpointBom(e),null,2)}
+  else if(k==="cbom"){name="cbom-merged.json";text=JSON.stringify(merged(),null,2)}
+  else if(k==="json"){name="cbom-sammanfattning.json";text=JSON.stringify(summary(),null,2)}
+  else{name="cbom-sammanfattning.csv";mime="text/csv";const s=summary(),h=Object.keys(s[0]);text=[h.join(",")].concat(s.map(r=>h.map(c=>'"'+String(r[c]).replace(/"/g,'""')+'"').join(","))).join("\n")}
+  out=text;tab="exp";render();
+  try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click()}catch(e){}
+}
+</script>
+</body>
+</html>

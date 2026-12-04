@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Om skannern – CBOM-analys</title>
+<style>
+:root{--bg:#eef2f5;--ink:#14212b;--muted:#566874;--line:#d3dce3;--accent:#0b5c8a;--warnbg:#fbeccb;--warn:#6b4500;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a22;--ink:#e6eef3;--muted:#98aab7;--line:#2b3d4a;--accent:#6db8e8;--warnbg:#3d2f0c;--warn:#f0c060}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 56px}
+h1{font-size:1.8rem;margin:0 0 8px}h2{font-size:1.15rem;margin:28px 0 6px}
+a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:4px}
+.draft{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin:12px 0 20px}
+.note{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<p><a href="/">&larr; Till tjänsten</a></p>
+<h1>Om skannern</h1>
+<div class="draft"><b>Utkast.</b> Fyll i uppgifterna i hakparentes innan publicering och ta bort den här rutan.</div>
+<p>Den här sidan är till för dig som äger eller driver en webbplats och undrar varför du ser anslutningar från vår tjänst.</p>
+
+<h2>Vad vi gör</h2>
+<p>Tjänsten CBOM-analys låter användare kontrollera TLS-konfigurationen hos en webbplats: vilka TLS-versioner, cipher suites och certifikat som erbjuds, och om hybrid post-kvantkryptografi stöds. Vi gör inga HTTP-anrop, testar inga sårbarheter, skickar ingen felformad trafik och försöker inte komma åt någon data. Bara port 443 skannas.</p>
+
+<h2>Hur det ser ut hos dig</h2>
+<ul>
+<li>Cirka [30–40] TLS-handskakningar från en enda adress under någon halv minut, med korta pauser mellan.</li>
+<li>Avsändaradresser: [IPv4-adress], [IPv6-adress]. Omvänt DNS-namn: [värdnamn].</li>
+<li>Skanning av en domän sker bara om den har en DNS-post som godkänner det (se nedan) eller, i öppet läge, efter att en användare intygat att de har rätt att skanna.</li>
+</ul>
+
+<h2>Godkänn skanning av din domän (valfritt)</h2>
+<p>Lägg in en TXT-post på <code>_cbom-verify.din-domän.se</code> med det värde som visas i tjänsten när du försöker skanna domänen. Posten gäller även underdomäner. Ta bort posten för att återkalla godkännandet.</p>
+
+<h2>Be oss sluta skanna din domän</h2>
+<p>Skicka ett e-postmeddelande till [e-postadress] med domänen. Vi lägger den på spärrlistan inom [2] arbetsdagar. Spärren gäller även underdomäner. Du kan också blockera adresserna ovan i din brandvägg.</p>
+
+<h2>Missbruk och säkerhet</h2>
+<p>Misstänker du missbruk av tjänsten, kontakta [e-postadress för missbruk]. Säkerhetsrapporter, se <a href="/.well-known/security.txt">security.txt</a>.</p>
+<p class="note" style="margin-top:32px"><a href="/villkor.html">Villkor</a> · <a href="/integritet.html">Integritet</a> · <a href="/om-skannern.html">Om skannern</a></p>
+</main>
+</body>
+</html>

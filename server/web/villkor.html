@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Användarvillkor – CBOM-analys</title>
+<style>
+:root{--bg:#eef2f5;--ink:#14212b;--muted:#566874;--line:#d3dce3;--accent:#0b5c8a;--warnbg:#fbeccb;--warn:#6b4500;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a22;--ink:#e6eef3;--muted:#98aab7;--line:#2b3d4a;--accent:#6db8e8;--warnbg:#3d2f0c;--warn:#f0c060}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 56px}
+h1{font-size:1.8rem;margin:0 0 8px}h2{font-size:1.15rem;margin:28px 0 6px}
+a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:4px}
+.draft{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin:12px 0 20px}
+.note{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<p><a href="/">&larr; Till tjänsten</a></p>
+<h1>Användarvillkor</h1>
+<p class="note">Senast uppdaterad: [datum]</p>
+<div class="draft"><b>Utkast.</b> Texten ska granskas av en jurist och fyllas i innan publicering. Ta bort den här rutan när det är gjort.</div>
+
+<h2>1. Om tjänsten</h2>
+<p>CBOM-analys (”Tjänsten”) drivs av [namn eller företag], [organisationsnummer], [adress] (”vi”). Tjänsten analyserar TLS-konfigurationen hos publika webbplatser och ger ett resultat i formatet CycloneDX (CBOM). Tjänsten är en testversion och tillhandahålls i befintligt skick.</p>
+
+<h2>2. Vem får skanna vad</h2>
+<p>Du får bara låta Tjänsten skanna en domän om du äger den eller har ägarens tillstånd. När Tjänsten körs i verifierat läge krävs att domänens ägare har lagt in en DNS-post (<code>_cbom-verify</code>) som godkänner skanning. Posten utgör ägarens samtycke. Om du tar bort posten återkallas samtycket, men det kan ta tid innan ändringen får genomslag i DNS.</p>
+<p>Genom att skanna intygar du att du har rätt att göra det. Du ansvarar för att skanningen är tillåten enligt tillämplig lag.</p>
+
+<h2>3. Vad skannern gör</h2>
+<p>Skannern gör DNS-uppslag och TLS-handskakningar mot port 443 på den publika adressen, för att läsa vilka TLS-versioner, cipher suites och certifikat servern erbjuder, samt om den stöder hybrid post-kvantkryptografi. En skanning gör ungefär [30–40] anslutningar med korta pauser. Skannern skickar inga HTTP-anrop, testar inga sårbarheter, skickar ingen felformad trafik och försöker inte komma åt data.</p>
+
+<h2>4. Otillåten användning</h2>
+<p>Du får inte: skanna system utan tillstånd; kringgå verifiering, hastighetsgränser eller spärrlista; belasta Tjänsten eller andra system orimligt; använda Tjänsten automatiserat i stor skala utan överenskommelse; använda resultatet för att förbereda eller genomföra angrepp; eller offentliggöra resultat om någon annans system utan dennes tillstånd.</p>
+
+<h2>5. Begränsningar och spärrlista</h2>
+<p>Vi tillämpar hastighetsgränser per användare och per webbplats och kan neka eller avbryta en skanning. Den som äger en domän kan när som helst begära att den ska spärras genom att kontakta oss på [e-postadress], se <a href="/om-skannern.html">Om skannern</a>.</p>
+
+<h2>6. Resultatet</h2>
+<p>Resultatet är vägledning och ingen garanti. Det kan vara ofullständigt och speglar bara vad som kan ses utifrån vid skanningstillfället. Det är inte juridisk eller säkerhetsmässig rådgivning, och du ansvarar för beslut som du fattar utifrån det.</p>
+
+<h2>7. Ansvar</h2>
+<p>Du ansvarar för skada som vi eller tredje part drabbas av genom att du skannar utan rätt eller bryter mot villkoren. [Jurist: bedöm om och hur denna klausul får formuleras.] I den utsträckning lagen tillåter ansvarar vi inte för indirekta skador eller följdskador. Det här begränsar inte vårt ansvar vid uppsåt eller grov vårdslöshet.</p>
+
+<h2>8. Personuppgifter</h2>
+<p>Hur vi behandlar personuppgifter framgår av vår <a href="/integritet.html">integritetspolicy</a>.</p>
+
+<h2>9. Ändringar och avstängning</h2>
+<p>Vi kan ändra Tjänsten och villkoren, och stänga av användare som bryter mot dem. Fortsatt användning efter en ändring innebär att du godkänner de nya villkoren.</p>
+
+<h2>10. Tillämplig lag</h2>
+<p>Svensk lag gäller. Tvister prövas av [tingsrätt], om inte tvingande regler anger annat.</p>
+
+<h2>11. Kontakt</h2>
+<p>[e-postadress]</p>
+<p class="note" style="margin-top:32px"><a href="/villkor.html">Villkor</a> · <a href="/integritet.html">Integritet</a> · <a href="/om-skannern.html">Om skannern</a></p>
+</main>
+</body>
+</html>
