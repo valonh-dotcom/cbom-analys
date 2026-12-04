@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- Verifiering via e-post: användaren anger namn och e-postadress och bekräftar med en engångskod (Brevo). Standardläget kräver en adress på webbplatsens domän. DNS- och filverifiering är borttagna.
 - Ny publik server (`server/`, Go): skannar TLS utan OpenSSL, ägarverifiering via DNS, skydd mot SSRF, hastighetsgränser, spärrlista och minimal loggning.
 - Skannern listar nu alla cipher suites som servern accepterar för TLS 1.2, och visar vilken nyckelutbytesgrupp som förhandlades.
 - Utkast till användarvillkor, integritetspolicy och sidan Om skannern.

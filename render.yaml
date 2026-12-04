@@ -9,16 +9,24 @@ services:
     healthCheckPath: /healthz
     envVars:
       - key: MODE
-        value: verified        # öppet läge (open) först efter juridisk granskning
+        value: email           # e-postverifiering. open = ingen verifiering (först efter juridisk granskning)
+      - key: EMAIL_POLICY
+        value: domain          # domain: adressen måste tillhöra webbplatsens domän. any: vilken adress som helst
       - key: VERIFY_SECRET
-        generateValue: true    # skapas en gång av Render. Ändra eller ta aldrig bort den efter lansering.
+        generateValue: true    # skapas en gång av Render, signerar sessioner och hashar IP
+      - key: BREVO_API_KEY
+        sync: false            # fylls i i Render (Brevo -> SMTP & API -> API-nycklar)
+      - key: MAIL_FROM
+        sync: false            # avsändaradress som du verifierat hos Brevo
       - key: TRUST_PROXY_HEADER
         value: CF-Connecting-IP   # verifiera med /api/whoami, se RENDER.md
       - key: ENABLE_WHOAMI
         value: "true"          # sätt till false (eller ta bort) när klient-IP är verifierad
       - key: CONTACT
-        sync: false            # fylls i i Render: din e-post för security.txt
+        sync: false            # din e-post för security.txt
       - key: BLOCKLIST
         sync: false            # valfritt: spärrade domäner, kommaseparerade
       - key: LOG_HOSTS
         value: "true"
+      - key: LOG_IDENTITY
+        value: "true"          # loggar namn och e-post för spårbarhet. Se integritetspolicyn.

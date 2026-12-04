@@ -1,42 +1,50 @@
 # Köra på Render
 
-Repot har en Blueprint (`render.yaml`) som skapar tjänsten åt dig.
+Repot har en Blueprint (`render.yaml`) som skapar tjänsten åt dig. Dockerfilen ligger i repots rot.
 
 ## 1. Skapa tjänsten
 
 1. Lägg repot på GitHub (se PUBLICERA.md).
-2. I Render: **New → Blueprint**, välj repot och godkänn. Render bygger Dockerfilen och startar tjänsten.
-3. När Render frågar efter `CONTACT`, skriv din e-postadress. `BLOCKLIST` kan lämnas tom.
-4. Vänta tills tjänsten är *Live*. Adressen är `https://cbom-analys.onrender.com` (eller liknande).
+2. I Render: **New → Blueprint**, välj repot och godkänn.
+3. Fyll i de värden Render frågar efter (`BREVO_API_KEY`, `MAIL_FROM`, `CONTACT`). Vill du testa utan e-postleverantör först, se avsnitt 3.
 
-`VERIFY_SECRET` skapas automatiskt av Render. **Ändra eller ta aldrig bort den efter lansering**, då slutar alla DNS-poster som användare har lagt in att gälla.
+`VERIFY_SECRET` skapas automatiskt. Den signerar sessioner och hashar IP-adresser. Om den byts måste användare som just bekräftat sin e-post göra om det (inget annat går förlorat).
 
-## 2. Kontrollera klient-IP (viktigt)
+Skapade du tjänsten för hand i stället för via Blueprint måste du lägga in miljövariablerna själv under **Environment**, enligt `render.yaml`.
 
-Hastighetsgränserna bygger på användarens IP. Render ligger bakom en proxy, så servern måste läsa rätt huvud. Blueprinten använder `CF-Connecting-IP`, eftersom Render enligt källor jag hittade ligger bakom Cloudflare, men det bör du verifiera:
+## 2. Klient-IP (viktigt)
 
-1. Öppna `https://<din-tjänst>.onrender.com/api/whoami` i webbläsaren. Du ska se **din egen** publika IP-adress under `client_ip`.
-2. Prova från en annan enhet eller mobilnät. Du ska få en annan adress.
-3. Visar alla samma adress (Renders interna proxy) fungerar inte hastighetsgränserna. Ändra då `TRUST_PROXY_HEADER` i Render (till exempel `X-Forwarded-For`, där servern använder sista värdet), och testa om.
-4. När det stämmer: sätt `ENABLE_WHOAMI` till `false` eller ta bort variabeln.
+Hastighetsgränserna bygger på användarens IP. Öppna `https://<din-tjänst>.onrender.com/api/whoami`. Du ska se **din egen** publika IP under `client_ip`, och en annan adress från en annan enhet. Visar alla samma adress, ändra `TRUST_PROXY_HEADER` (till exempel `X-Forwarded-For`). När det stämmer: sätt `ENABLE_WHOAMI` till `false`.
 
-## 3. Testa tjänsten
+## 3. E-post: testa först, koppla sedan på riktig leverantör
 
-- Skanna en domän du äger. Första gången ska du få en DNS-instruktion. Lägg in TXT-posten, vänta några minuter och skanna igen.
-- Skanna en domän utan post, och kontrollera att du får instruktionen igen.
-- Prova ett internt namn eller en IP-adress, och kontrollera att det nekas.
-- Skanna samma domän två gånger i rad, och kontrollera att väntetiden gäller.
+Tjänsten skickar en engångskod till användaren. Renders gratisplan blockerar SMTP, så e-post skickas via en leverantörs HTTPS-API. Koden stöder Brevo.
 
-## 4. Plan, region och egen domän
+**Test utan leverantör (bara för dig):** sätt `MAIL_PROVIDER=log`. Koden skrivs då i Renders logg i stället för att skickas. Använd aldrig det här läget publikt.
 
-- `plan: free` är bra för test men tjänsten vilar när ingen använder den, så första anropet kan ta en stund. Byt till en betald plan för riktig drift.
+**Riktig drift med Brevo:**
+1. Skapa ett konto på brevo.com.
+2. Lägg till och verifiera en avsändare. För bra leverans: autentisera din egen domän (SPF/DKIM) och skicka från en adress där, till exempel `no-reply@din-domän.se`. Meddelanden som skickas "från" en gratisadress (Gmail m.fl.) hamnar ofta i skräppost.
+3. Skapa en API-nyckel (SMTP & API → API-nycklar).
+4. Sätt i Render: `BREVO_API_KEY` (nyckeln), `MAIL_FROM` (den verifierade avsändaren) och ta bort `MAIL_PROVIDER`.
+5. Kontrollera Brevos aktuella gränser för gratisplanen. Tjänsten har ett eget dagstak (`MAIL_DAILY_CAP`, standard 200).
+
+## 4. Testa tjänsten
+
+- Skanna en domän du har en e-postadress på. Du ska bli ombedd att ange namn och e-post, få en kod och sedan få ett resultat.
+- Prova en e-postadress på en annan domän och kontrollera att den nekas (standardläget `EMAIL_POLICY=domain`).
+- Skanna samma domän två gånger i rad och kontrollera att väntetiden gäller.
+- Prova ett internt namn eller en IP-adress och kontrollera att det nekas.
+
+## 5. Plan, region och egen domän
+
+- `plan: free` vilar när ingen använder tjänsten, så första anropet kan ta en stund. Byt till en betald plan för riktig drift.
 - Regionen är Frankfurt. Ändra i `render.yaml` om du vill ha en annan.
 - Egen domän: Render Dashboard → tjänsten → Settings → Custom Domains.
 
-## 5. Det här gäller specifikt Render
+## 6. Det här gäller specifikt Render
 
-- **Delade utgående IP-adresser.** Renders utgående trafik går över IP-intervall som delas av alla tjänster i samma region, om du inte köper dedikerade utgående IP-adresser. Det betyder att systemägare som blockerar eller klagar på din skanner kan beröra andra Render-kunder, och att du inte kontrollerar omvänd DNS för adresserna. Ta fram dina intervall via tjänstens **Connect → Outbound** och skriv in dem på sidan Om skannern (`server/web/om-skannern.html`). Överväg dedikerade utgående IP-adresser före publik lansering.
-- **Användarvillkor.** Jag har inte kunnat verifiera Renders regler om skanning. Läs Renders villkor och acceptable use policy och be gärna supporten om uttryckligt godkännande innan du går live.
-- **Personuppgiftsbiträde.** Kontrollera att du kan teckna ett biträdesavtal med Render och uppdatera integritetspolicyn med leverantör och land.
-- **Spärrlista.** Gratisplanen har ingen disk, så använd variabeln `BLOCKLIST` (kommaseparerade domäner) i stället för `BLOCKLIST_FILE`.
-- **Loggar.** Renders loggar behåller du inte själv. Kontrollera retention i Renders inställningar så att den stämmer med integritetspolicyn.
+- **Delade utgående IP-adresser.** Renders utgående trafik går över IP-intervall som delas av alla tjänster i regionen, om du inte köper dedikerade utgående IP-adresser. Systemägare som blockerar eller klagar på din skanner kan därför beröra andra kunder, och du kontrollerar inte omvänd DNS. Hitta intervallen under tjänstens **Connect → Outbound** och skriv in dem på sidan Om skannern (`server/web/om-skannern.html`).
+- **Användarvillkor.** Jag har inte kunnat verifiera Renders regler om skanning. Läs Renders villkor och be supporten om godkännande innan du går live.
+- **Personuppgiftsbiträden.** Du behöver biträdesavtal med Render och med din e-postleverantör, och ska nämna dem i integritetspolicyn. Loggarna innehåller nu namn och e-post (se `LOG_IDENTITY`), så kontrollera Renders loggretention mot den lagringstid du anger.
+- **Spärrlista.** Gratisplanen har ingen disk, så använd `BLOCKLIST` (kommaseparerade domäner).

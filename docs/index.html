@@ -49,6 +49,7 @@ pre{max-height:320px;overflow:auto;white-space:pre-wrap}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .note{color:var(--muted);font-size:.9rem}
 .f a{color:var(--accent)}
+.inp{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 .f a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 </style>
 </head>
@@ -67,9 +68,17 @@ pre{max-height:320px;overflow:auto;white-space:pre-wrap}
   <p class="row" style="margin:8px 0 0"><label><input type="checkbox" id="pqc" checked> Testa även post-kvantkryptografi (PQC) <span class="note">– kräver OpenSSL 3.5 eller senare på din dator</span></label></p>
   <div id="apiBox" hidden>
     <p style="margin:8px 0 0"><label><input type="checkbox" id="consent"> Jag äger webbplatsen eller har tillstånd att skanna den, och godkänner <a href="/villkor.html" target="_blank" rel="noopener">villkoren</a>.</label></p>
-    <div id="dnsBox" hidden class="card" style="margin:10px 0 0"><b>Bekräfta ägande med en DNS-post</b>
-      <p class="note">Lägg in följande TXT-post hos din DNS-leverantör. Posten fungerar som ägarens samtycke till att tjänsten skannar domänen, och du kan ta bort den när du vill.</p>
-      <pre id="dnsText"></pre></div>
+    <div id="mailBox" hidden class="card" style="margin:10px 0 0"><b>Bekräfta med e-post</b>
+      <p class="note" id="mailHint"></p>
+      <div id="mailStep1" class="row">
+        <input id="mName" class="inp" type="text" autocomplete="name" placeholder="Ditt namn" aria-label="Ditt namn" maxlength="100" style="flex:1 1 160px">
+        <input id="mEmail" class="inp" type="email" autocomplete="email" placeholder="namn@example.org" aria-label="Din e-postadress" maxlength="254" style="flex:1 1 220px">
+        <button class="primary" id="mSend">Skicka kod</button>
+      </div>
+      <div id="mailStep2" class="row" hidden style="margin-top:8px">
+        <input id="mCode" class="inp" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6-siffrig kod" aria-label="Kod från e-post" maxlength="6" style="width:150px">
+        <button class="primary" id="mConfirm">Verifiera och skanna</button>
+      </div></div>
   </div>
   <p class="note" id="scanNote"></p>
   <div id="cmd" hidden><pre id="cmdText"></pre><button id="copyCmd">Kopiera kommando</button></div>
@@ -227,38 +236,66 @@ function normTarget(s){
 }
 $("#scanNote").textContent=LOCAL?"Skanningen körs lokalt på din dator. Skanna bara webbplatser du äger eller har tillstånd att testa.":"En webbläsare kan inte själv göra TLS-handskakningar, så skanningen sker lokalt. Hämta CbomApp-paketet från projektets Releases-sida, dubbelklicka på CbomApp.cmd och använd sidan som öppnas på http://localhost:8787. Alternativt kör du kommandot som visas här och läser in cbom.json nedan. Skanna bara webbplatser du äger eller har tillstånd att testa.";
 /* ---------- Publik tjänst (backend) ---------- */
-let API=null;
+let API=null,SESS={},PEND=null;
+async function post(url,body){
+  const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  let j={};try{j=await r.json()}catch(e){}
+  return{ok:r.ok,status:r.status,j};
+}
 try{fetch("/api/config").then(r=>r.ok?r.json():null).then(j=>{
   if(!j||!j.mode)return;API=j;
   $("#pqc").closest("p").hidden=true;$("#apiBox").hidden=false;
-  $("#scanNote").textContent=j.mode==="verified"?"Skanningen körs på vår server och bara mot webbplatser vars ägare har lagt in en DNS-post som godkänner det. Port 443 skannas.":"Skanningen körs på vår server. Skanna bara webbplatser du äger eller har tillstånd att testa. Port 443 skannas.";
+  $("#scanNote").textContent=j.mode==="email"?"Skanningen körs på vår server. Innan en skanning bekräftar du ditt namn och din e-postadress med en engångskod. Port 443 skannas.":"Skanningen körs på vår server. Skanna bara webbplatser du äger eller har tillstånd att testa. Port 443 skannas.";
   document.querySelector("footer").insertAdjacentHTML("beforeend",' <a href="/villkor.html">Villkor</a> · <a href="/integritet.html">Integritet</a> · <a href="/om-skannern.html">Om skannern</a>');
 }).catch(()=>{})}catch(e){}
+function showMail(h){
+  $("#mailBox").hidden=false;$("#mailStep1").hidden=false;$("#mailStep2").hidden=true;
+  $("#mailHint").textContent=(API&&API.email_policy==="domain"?"Använd en e-postadress på webbplatsens domän, till exempel namn@"+h+". ":"")+"Vi skickar en engångskod till adressen. Ditt namn och din adress sparas i vår logg så att vi kan svara om webbplatsens ägare frågar vem som skannat.";
+}
 async function apiScan(){
   const raw=normTarget($("#target").value);
   if(!raw){msg("Ange ett värdnamn, till exempel example.org.",true);return}
   const [h,p]=raw.split(":");
   if(p!=="443"){msg("Den publika tjänsten skannar bara port 443.",true);return}
   if(!$("#consent").checked){msg("Bekräfta att du äger webbplatsen eller har tillstånd att skanna den.",true);return}
-  $("#dnsBox").hidden=true;msg("Skannar "+h+" ... det kan ta upp till en minut.");$("#scan").disabled=true;
+  $("#mailBox").hidden=true;msg("Skannar "+h+" ... det kan ta upp till en minut.");$("#scan").disabled=true;
   try{
-    const r=await fetch("/api/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({host:h})});
-    const j=await r.json();
-    if(!r.ok){
-      if(j.code==="verification_required"){
-        let txt="Namn:  "+j.record_name+"\nTyp:   TXT\nVärde: "+j.record_value;
-        if(j.parent_record_name)txt+="\n\nAlternativt för hela domänen:\nNamn:  "+j.parent_record_name+"\nTyp:   TXT\nVärde: "+j.parent_record_value;
-        $("#dnsText").textContent=txt;$("#dnsBox").hidden=false;
-        msg("Lägg in DNS-posten nedan och klicka Skanna igen. Det kan ta några minuter innan den syns.",true);
-      }else msg(j.error||("Fel "+r.status),true);
-      return;
+    const res=await post("/api/scan",{host:h,token:SESS[h]||""});
+    if(!res.ok){
+      if(res.j.code==="email_required"){PEND={host:h};showMail(h);msg("Bekräfta din e-postadress för att skanna "+h+".");return}
+      msg(res.j.error||("Fel "+res.status),true);return;
     }
-    const src="skanning "+h,old=eps.filter(e=>e.src===src);
+    const j=res.j,src="skanning "+h,old=eps.filter(e=>e.src===src);
     boms=boms.filter(b=>!old.some(e=>(b.components||[]).includes(e.raw[0])));eps=eps.filter(e=>!old.includes(e));
     msg(h+": "+addBom(j,src));cur=eps[eps.length-1].id;tab="det";render();
   }catch(err){msg("Skanningen misslyckades: "+err.message,true)}
   finally{$("#scan").disabled=false}
 }
+$("#mSend").onclick=async()=>{
+  if(!PEND)return;
+  const name=$("#mName").value.trim(),email=$("#mEmail").value.trim();
+  if(!name||!email){msg("Fyll i namn och e-postadress.",true);return}
+  $("#mSend").disabled=true;
+  try{
+    const res=await post("/api/verify/start",{host:PEND.host,name,email,consent:$("#consent").checked});
+    if(!res.ok){msg(res.j.error||("Fel "+res.status),true);return}
+    PEND.id=res.j.id;$("#mailStep2").hidden=false;msg("Vi har skickat en kod till "+email+". Den gäller i 15 minuter.");
+  }catch(err){msg("Kunde inte skicka koden: "+err.message,true)}
+  finally{$("#mSend").disabled=false}
+};
+$("#mConfirm").onclick=async()=>{
+  if(!PEND||!PEND.id)return;
+  const code=$("#mCode").value.trim();
+  if(!/^\d{6}$/.test(code)){msg("Ange den 6-siffriga koden.",true);return}
+  $("#mConfirm").disabled=true;
+  try{
+    const res=await post("/api/verify/confirm",{id:PEND.id,code});
+    if(!res.ok){msg(res.j.error||("Fel "+res.status),true);return}
+    SESS[PEND.host]=res.j.token;$("#mailBox").hidden=true;$("#mCode").value="";PEND=null;
+    await apiScan();
+  }catch(err){msg("Verifieringen misslyckades: "+err.message,true)}
+  finally{$("#mConfirm").disabled=false}
+};
 $("#scan").onclick=async()=>{
   if(API){return apiScan()}
   const t=normTarget($("#target").value);

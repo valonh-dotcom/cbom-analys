@@ -28,12 +28,12 @@ a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:
 <h2>Hur det ser ut hos dig</h2>
 <ul>
 <li>Cirka [30–40] TLS-handskakningar från en enda adress under någon halv minut, med korta pauser mellan.</li>
-<li>Avsändaradresser: [IPv4-adress], [IPv6-adress]. Omvänt DNS-namn: [värdnamn].</li>
-<li>Skanning av en domän sker bara om den har en DNS-post som godkänner det (se nedan) eller, i öppet läge, efter att en användare intygat att de har rätt att skanna.</li>
+<li>Avsändaradresser: [IP-adresser från hostingleverantören]. Observera att adresserna kan delas med andra tjänster hos leverantören.</li>
+<li>Varje skanning föregås av att en användare angett namn och en e-postadress och bekräftat adressen med en engångskod. I standardläget måste adressen tillhöra den skannade webbplatsens domän.</li>
 </ul>
 
-<h2>Godkänn skanning av din domän (valfritt)</h2>
-<p>Lägg in en TXT-post på <code>_cbom-verify.din-domän.se</code> med det värde som visas i tjänsten när du försöker skanna domänen. Posten gäller även underdomäner. Ta bort posten för att återkalla godkännandet.</p>
+<h2>Vem har skannat min webbplats?</h2>
+<p>Vi loggar namn och e-postadress för den som begärt skanningen, tillsammans med tidpunkt, i högst [30] dagar. Är du ägare till en skannad domän kan du kontakta [e-postadress] med domän och ungefärlig tidpunkt, så lämnar vi besked i den mån dataskyddsreglerna tillåter. Observera att e-postverifieringen visar att användaren kontrollerar adressen, men inte med säkerhet att användaren äger webbplatsen.</p>
 
 <h2>Be oss sluta skanna din domän</h2>
 <p>Skicka ett e-postmeddelande till [e-postadress] med domänen. Vi lägger den på spärrlistan inom [2] arbetsdagar. Spärren gäller även underdomäner. Du kan också blockera adresserna ovan i din brandvägg.</p>

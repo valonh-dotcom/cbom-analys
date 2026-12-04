@@ -26,8 +26,8 @@ a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:
 <p>CBOM-analys (”Tjänsten”) drivs av [namn eller företag], [organisationsnummer], [adress] (”vi”). Tjänsten analyserar TLS-konfigurationen hos publika webbplatser och ger ett resultat i formatet CycloneDX (CBOM). Tjänsten är en testversion och tillhandahålls i befintligt skick.</p>
 
 <h2>2. Vem får skanna vad</h2>
-<p>Du får bara låta Tjänsten skanna en domän om du äger den eller har ägarens tillstånd. När Tjänsten körs i verifierat läge krävs att domänens ägare har lagt in en DNS-post (<code>_cbom-verify</code>) som godkänner skanning. Posten utgör ägarens samtycke. Om du tar bort posten återkallas samtycket, men det kan ta tid innan ändringen får genomslag i DNS.</p>
-<p>Genom att skanna intygar du att du har rätt att göra det. Du ansvarar för att skanningen är tillåten enligt tillämplig lag.</p>
+<p>Du får bara låta Tjänsten skanna en webbplats om du äger den eller har ägarens tillstånd. Innan en skanning anger du ditt namn och en e-postadress och bekräftar adressen med en engångskod som vi skickar. I standardläget måste adressen tillhöra webbplatsens domän. Genom att skanna intygar du att uppgifterna är riktiga och att du har rätt att skanna webbplatsen. Du ansvarar för att skanningen är tillåten enligt tillämplig lag.</p>
+<p>Vi sparar ditt namn och din e-postadress i tekniska loggar, så att vi kan svara när en ägare av en skannad webbplats frågar vem som begärt skanningen. Se <a href="/integritet.html">integritetspolicyn</a>.</p>
 
 <h2>3. Vad skannern gör</h2>
 <p>Skannern gör DNS-uppslag och TLS-handskakningar mot port 443 på den publika adressen, för att läsa vilka TLS-versioner, cipher suites och certifikat servern erbjuder, samt om den stöder hybrid post-kvantkryptografi. En skanning gör ungefär [30–40] anslutningar med korta pauser. Skannern skickar inga HTTP-anrop, testar inga sårbarheter, skickar ingen felformad trafik och försöker inte komma åt data.</p>

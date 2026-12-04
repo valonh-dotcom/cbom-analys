@@ -24,8 +24,8 @@ Köra på Render: se [../RENDER.md](../RENDER.md).
 
 | Variabel | Standard | Betydelse |
 |---|---|---|
-| `VERIFY_SECRET` | (krävs, minst 16 tecken) | Hemlighet för DNS-token och IP-hash. Byt den inte efter lansering, då slutar användarnas DNS-poster gälla. |
-| `MODE` | `verified` | `verified`: ägaren måste lägga in en DNS-post. `open`: ingen DNS-verifiering. **Använd `open` först efter juridisk granskning.** |
+| `VERIFY_SECRET` | (krävs, minst 16 tecken) | Hemlighet som signerar sessioner och hashar IP-adresser. |
+| `MODE` | `email` | `email`: användaren bekräftar namn och e-post med en engångskod. `open`: ingen verifiering (**först efter juridisk granskning**). Äldre värdet `verified` tolkas som `email`. |
 | `ADDR` | `:PORT` eller `:8080` | Lyssningsadress. Om `ADDR` saknas används miljövariabeln `PORT` (Render m.fl.). |
 | `TRUST_PROXY_HEADER` | tom | Huvud med klient-IP, till exempel `X-Real-IP`, `Fly-Client-IP` eller `X-Forwarded-For` (sista värdet används). |
 | `RATE_PER_IP_HOUR` | `10` | Skanningar per IP och timme (IPv6 räknas per /64). |
@@ -37,17 +37,28 @@ Köra på Render: se [../RENDER.md](../RENDER.md).
 | `BLOCKLIST_FILE` | tom | Fil med spärrade domäner (en per rad, gäller även underdomäner). Se `blocklist.example.txt`. |
 | `LOG_HOSTS` | `true` | `false` loggar inte värdnamn. |
 | `CONTACT` | tom | E-post som visas i `/.well-known/security.txt`. |
+| `EMAIL_POLICY` | `domain` | `domain`: e-postadressen måste tillhöra webbplatsens domän (starkare ägarbevis). `any`: vilken adress som helst (bara identifiering, inte ägarbevis). |
+| `BREVO_API_KEY`, `MAIL_FROM` | (krävs i läge `email`) | API-nyckel och verifierad avsändaradress hos Brevo. `MAIL_FROM_NAME` anger avsändarnamn. |
+| `MAIL_PROVIDER` | tom | `log` skriver koden i loggen i stället för att skicka e-post. **Endast för test.** |
+| `MAIL_DAILY_CAP` | `200` | Högsta antal e-postmeddelanden per dygn. |
+| `LOG_IDENTITY` | `true` | Loggar namn och e-post för den som begärt en skanning (spårbarhet). |
 
-## Så fungerar ägarverifieringen
+## Så fungerar verifieringen
 
-Ägaren lägger in en TXT-post `_cbom-verify.<domän>` med värdet `cbom-verify=<token>`. Token härleds från `VERIFY_SECRET` och domänen, så servern behöver inte lagra något. Posten gäller även underdomäner. Webbsidan visar rätt värde när någon försöker skanna en ej verifierad domän.
+1. Användaren anger namn och e-postadress. Servern skickar en sexsiffrig engångskod via Brevos HTTPS-API.
+2. Användaren anger koden (gäller 15 minuter, högst fem försök) och får en signerad sessionstoken som gäller 30 minuter för just det värdnamnet.
+3. Token skickas med skanningen. Inget lagras i en databas. Koden och väntande verifieringar finns bara i serverns minne.
+
+**Viktigt om vad det bevisar:** e-postverifieringen visar att användaren kontrollerar adressen och gör användaren spårbar. Med `EMAIL_POLICY=domain` måste adressen dessutom tillhöra webbplatsens domän, vilket är ett rimligt ägarbevis. Med `any` bevisas inte att användaren äger webbplatsen, så den inställningen bör bara användas efter juridisk bedömning.
+
+Skydd mot missbruk av e-postutskicket: namnfältet tillåter bara bokstäver och används inte i mejlet, och det finns gränser per IP (5 per timme), per adress (3 per timme) och per dygn.
 
 ## Skydd som finns inbyggda
 
 - Bara publika värdnamn (inga IP-adresser, inga interna toppdomäner) och bara port 443.
 - Alla adresser som värdnamnet pekar på måste vara publika. Skanningen ansluter sedan till den kontrollerade adressen (skydd mot DNS-rebinding och SSRF).
 - Hastighetsgränser per IP, per webbplats och per dygn, samt tak för samtidiga skanningar.
-- Spärrlista, kort loggning med hashad IP och inga sparade resultat.
+- Spärrlista, loggning med hashad IP (och namn och e-post för spårbarhet, kan stängas av) och inga sparade resultat.
 - Pauser mellan handskakningarna, och inga HTTP-anrop eller sårbarhetstester.
 
 ## Checklista före publik lansering
@@ -57,7 +68,8 @@ Köra på Render: se [../RENDER.md](../RENDER.md).
 - [ ] Fast utgående IP-adress med omvänt DNS-namn som pekar på tjänsten, och adresserna står på sidan Om skannern.
 - [ ] Brevlåda för spärr- och missbruksärenden som bevakas, och en rutin för att lägga till domäner i spärrlistan.
 - [ ] Biträdesavtal med hostingleverantören, och lagringstid för loggar satt (och verkligen tillämpad).
-- [ ] `MODE=verified` vid lansering. Öppet läge först efter juridisk bedömning.
+- [ ] `MODE=email` och `EMAIL_POLICY=domain` vid lansering. Öppet läge och `any` först efter juridisk bedömning.
+- [ ] E-postleverantör vald, avsändardomän autentiserad (SPF/DKIM) och biträdesavtal tecknat.
 - [ ] Testkört mot egna domäner: verifiering, spärr, hastighetsgräns och att interna adresser nekas.
 
 ## Tester

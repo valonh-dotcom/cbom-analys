@@ -11,6 +11,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/ed25519"
@@ -21,14 +22,17 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"embed"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net"
 	"net/http"
+	"net/mail"
 	"net/url"
 	"os"
 	"regexp"
@@ -36,6 +40,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 //go:embed web
@@ -60,6 +66,13 @@ type config struct {
 	blocklist     []string
 	logHosts      bool
 	contact       string
+	emailPolicy   string
+	mailProvider  string
+	brevoKey      string
+	mailFrom      string
+	mailFromName  string
+	mailDailyCap  int
+	logIdentity   bool
 }
 
 func env(key, def string) string {
@@ -87,7 +100,7 @@ func parseList(s string) []string {
 func loadConfig() config {
 	c := config{
 		addr:          os.Getenv("ADDR"),
-		mode:          env("MODE", "verified"),
+		mode:          env("MODE", "email"),
 		secret:        []byte(os.Getenv("VERIFY_SECRET")),
 		trustHeader:   os.Getenv("TRUST_PROXY_HEADER"),
 		perIPHour:     envInt("RATE_PER_IP_HOUR", 10),
@@ -98,6 +111,13 @@ func loadConfig() config {
 		blocklist:     parseList(os.Getenv("BLOCKLIST")),
 		logHosts:      env("LOG_HOSTS", "true") == "true",
 		contact:       os.Getenv("CONTACT"),
+		emailPolicy:   env("EMAIL_POLICY", "domain"),
+		mailProvider:  os.Getenv("MAIL_PROVIDER"),
+		brevoKey:      os.Getenv("BREVO_API_KEY"),
+		mailFrom:      os.Getenv("MAIL_FROM"),
+		mailFromName:  env("MAIL_FROM_NAME", "CBOM-analys"),
+		mailDailyCap:  envInt("MAIL_DAILY_CAP", 200),
+		logIdentity:   env("LOG_IDENTITY", "true") == "true",
 	}
 	if c.addr == "" {
 		// Render och liknande plattformar anger porten i PORT.
@@ -107,8 +127,14 @@ func loadConfig() config {
 			c.addr = ":8080"
 		}
 	}
-	if c.mode != "verified" && c.mode != "open" {
-		log.Fatal("MODE måste vara verified eller open")
+	if c.mode == "verified" {
+		c.mode = "email" // äldre namn
+	}
+	if c.mode != "email" && c.mode != "open" {
+		log.Fatal("MODE måste vara email eller open")
+	}
+	if c.emailPolicy != "domain" && c.emailPolicy != "any" {
+		log.Fatal("EMAIL_POLICY måste vara domain eller any")
 	}
 	if len(c.secret) < 16 {
 		log.Fatal("VERIFY_SECRET måste vara satt (minst 16 tecken)")
@@ -195,14 +221,19 @@ func pickPublicIP(ctx context.Context, host string) (net.IP, error) {
 // ---------------------------------------------------------------------------
 
 type server struct {
-	cfg   config
-	sem   chan struct{}
-	mu    sync.Mutex
-	ips   map[string][]time.Time
-	scans map[string][]time.Time
-	hosts map[string]time.Time
-	day   string
-	dayN  int
+	cfg     config
+	mail    mailer
+	sem     chan struct{}
+	mu      sync.Mutex
+	ips     map[string][]time.Time
+	scans   map[string][]time.Time
+	hosts   map[string]time.Time
+	rl      map[string][]time.Time
+	pend    map[string]*pending
+	day     string
+	dayN    int
+	mailDay string
+	mailN   int
 }
 
 func (s *server) mac(msg string) string {
@@ -211,8 +242,7 @@ func (s *server) mac(msg string) string {
 	return hex.EncodeToString(m.Sum(nil))
 }
 
-func (s *server) token(name string) string { return s.mac("cbom-verify:" + name)[:32] }
-func (s *server) hashIP(ip string) string  { return s.mac("ip:" + ip)[:12] }
+func (s *server) hashIP(ip string) string { return s.mac("ip:" + ip)[:12] }
 
 func (s *server) clientIP(r *http.Request) string {
 	raw := ""
@@ -331,41 +361,331 @@ func (s *server) blocked(host string) bool {
 	return false
 }
 
-// verified kontrollerar att ägaren lagt in en TXT-post _cbom-verify.<domän>
-// för värdnamnet eller någon av dess föräldradomäner (minst två led).
-func (s *server) verified(ctx context.Context, host string) bool {
-	labels := strings.Split(host, ".")
-	for i := 0; len(labels)-i >= 2; i++ {
-		name := strings.Join(labels[i:], ".")
-		want := "cbom-verify=" + s.token(name)
-		txts, err := net.DefaultResolver.LookupTXT(ctx, "_cbom-verify."+name)
-		if err != nil {
-			continue
+// ---------------------------------------------------------------------------
+// E-postverifiering
+// ---------------------------------------------------------------------------
+//
+// Användaren anger namn och e-postadress och får en engångskod. Efter bekräftad kod
+// får användaren en signerad sessionstoken (30 minuter) för just det värdnamnet.
+// Det här bevisar att användaren kontrollerar e-postadressen. Med EMAIL_POLICY=domain
+// måste adressen dessutom tillhöra webbplatsens domän, vilket är ett starkare ägarbevis.
+
+type pending struct {
+	name     string
+	email    string
+	host     string
+	codeMAC  string
+	exp      time.Time
+	attempts int
+}
+
+type session struct {
+	Host  string `json:"h"`
+	Email string `json:"e"`
+	Name  string `json:"n"`
+	Exp   int64  `json:"x"`
+}
+
+type mailer interface {
+	send(ctx context.Context, to, subject, text string) error
+}
+
+// logMailer skriver bara mejlet i loggen. Endast för test.
+type logMailer struct{}
+
+func (logMailer) send(_ context.Context, to, subject, text string) error {
+	log.Printf("E-POST (testläge, skickas inte) till=%s ämne=%q text=%q", to, subject, text)
+	return nil
+}
+
+// brevoMailer skickar via Brevos HTTPS-API (SMTP är blockerat på Renders gratisplan).
+type brevoMailer struct {
+	apiKey   string
+	from     string
+	fromName string
+}
+
+func (b brevoMailer) send(ctx context.Context, to, subject, text string) error {
+	payload, err := json.Marshal(obj{
+		"sender":      obj{"name": b.fromName, "email": b.from},
+		"to":          []obj{{"email": to}},
+		"subject":     subject,
+		"textContent": text,
+	})
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.brevo.com/v3/smtp/email", bytes.NewReader(payload))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("api-key", b.apiKey)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode/100 != 2 {
+		return fmt.Errorf("e-postleverantören svarade %d", resp.StatusCode)
+	}
+	return nil
+}
+
+func newID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func newCode() string {
+	b := make([]byte, 4)
+	_, _ = rand.Read(b)
+	n := (uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])) % 1000000
+	return fmt.Sprintf("%06d", n)
+}
+
+// cleanName tillåter bara bokstäver, mellanslag, bindestreck, apostrof och punkt,
+// så att fältet inte kan användas för att skriva egen text i våra utskick.
+func cleanName(in string) (string, bool) {
+	n := strings.Join(strings.Fields(in), " ")
+	if c := utf8.RuneCountInString(n); c < 2 || c > 100 {
+		return "", false
+	}
+	for _, r := range n {
+		if !(unicode.IsLetter(r) || r == ' ' || r == '-' || r == '\'' || r == '.') {
+			return "", false
 		}
-		for _, t := range txts {
-			if hmac.Equal([]byte(strings.TrimSpace(t)), []byte(want)) {
-				return true
+	}
+	return n, true
+}
+
+func cleanEmail(in string) (string, bool) {
+	e := strings.ToLower(strings.TrimSpace(in))
+	if e == "" || len(e) > 254 || strings.ContainsAny(e, " <>\",;") {
+		return "", false
+	}
+	a, err := mail.ParseAddress(e)
+	if err != nil || a.Address != e {
+		return "", false
+	}
+	at := strings.LastIndex(e, "@")
+	if at < 1 || !strings.Contains(e[at+1:], ".") {
+		return "", false
+	}
+	return e, true
+}
+
+// emailMatchesHost: adressens domän ska vara värdnamnet själv eller en föräldradomän (minst två led).
+func emailMatchesHost(email, host string) bool {
+	at := strings.LastIndex(email, "@")
+	if at < 0 {
+		return false
+	}
+	d := email[at+1:]
+	if !strings.Contains(d, ".") {
+		return false
+	}
+	return host == d || strings.HasSuffix(host, "."+d)
+}
+
+func (s *server) allowN(key string, limit int, window time.Duration) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rl[key] = recent(s.rl[key], window)
+	if len(s.rl[key]) >= limit {
+		return false
+	}
+	s.rl[key] = append(s.rl[key], time.Now())
+	if len(s.rl) > 50000 {
+		for k, v := range s.rl {
+			if len(recent(v, time.Hour)) == 0 {
+				delete(s.rl, k)
 			}
 		}
 	}
-	return false
+	return true
 }
 
-func (s *server) challengeInfo(host string) obj {
-	info := obj{
-		"error":        "Ägaren behöver bekräfta att skanning är tillåten med en DNS-post.",
-		"code":         "verification_required",
-		"record_name":  "_cbom-verify." + host,
-		"record_type":  "TXT",
-		"record_value": "cbom-verify=" + s.token(host),
+func (s *server) allowMailToday() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	today := time.Now().UTC().Format("2006-01-02")
+	if s.mailDay != today {
+		s.mailDay = today
+		s.mailN = 0
 	}
-	labels := strings.Split(host, ".")
-	if len(labels) > 2 {
-		parent := strings.Join(labels[1:], ".")
-		info["parent_record_name"] = "_cbom-verify." + parent
-		info["parent_record_value"] = "cbom-verify=" + s.token(parent)
+	if s.mailN >= s.cfg.mailDailyCap {
+		return false
 	}
-	return info
+	s.mailN++
+	return true
+}
+
+func (s *server) signSession(ss session) string {
+	raw, _ := json.Marshal(ss)
+	p := base64.RawURLEncoding.EncodeToString(raw)
+	return p + "." + s.mac("session:"+p)
+}
+
+func (s *server) checkSession(tok, host string) (session, bool) {
+	var ss session
+	i := strings.LastIndex(tok, ".")
+	if i < 1 {
+		return ss, false
+	}
+	p, sig := tok[:i], tok[i+1:]
+	if !hmac.Equal([]byte(sig), []byte(s.mac("session:"+p))) {
+		return ss, false
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(p)
+	if err != nil || json.Unmarshal(raw, &ss) != nil {
+		return session{}, false
+	}
+	if ss.Host != host || time.Now().Unix() > ss.Exp {
+		return session{}, false
+	}
+	return ss, true
+}
+
+func (s *server) handleVerifyStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method", "Använd POST.")
+		return
+	}
+	if !sameOrigin(r) {
+		writeErr(w, http.StatusForbidden, "origin", "Otillåtet ursprung.")
+		return
+	}
+	ipHash := s.hashIP(s.clientIP(r))
+	if !s.allowRequest(ipHash) {
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många anrop. Försök igen senare.")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 2048)
+	var body struct {
+		Name    string `json:"name"`
+		Email   string `json:"email"`
+		Host    string `json:"host"`
+		Consent bool   `json:"consent"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
+		return
+	}
+	if !body.Consent {
+		writeErr(w, http.StatusBadRequest, "consent", "Du behöver bekräfta att du äger webbplatsen eller har tillstånd att skanna den.")
+		return
+	}
+	host, ok := normalizeHost(body.Host)
+	if !ok {
+		writeErr(w, http.StatusBadRequest, "invalid_host", "Ange ett publikt värdnamn, till exempel example.org.")
+		return
+	}
+	name, ok := cleanName(body.Name)
+	if !ok {
+		writeErr(w, http.StatusBadRequest, "invalid_name", "Ange ditt namn med bokstäver (2–100 tecken).")
+		return
+	}
+	email, ok := cleanEmail(body.Email)
+	if !ok {
+		writeErr(w, http.StatusBadRequest, "invalid_email", "Ange en giltig e-postadress.")
+		return
+	}
+	if s.blocked(host) {
+		writeErr(w, http.StatusForbidden, "blocked", "Ägaren till webbplatsen har begärt att den inte ska skannas av tjänsten.")
+		return
+	}
+	if s.cfg.emailPolicy == "domain" && !emailMatchesHost(email, host) {
+		writeErr(w, http.StatusBadRequest, "email_domain", "E-postadressen måste tillhöra webbplatsens domän, till exempel namn@"+host+".")
+		return
+	}
+	if !s.allowN("start:"+ipHash, 5, time.Hour) || !s.allowN("mail:"+s.mac("email:"+email)[:16], 3, time.Hour) {
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många begäranden om kod. Försök igen senare.")
+		return
+	}
+	if !s.allowMailToday() {
+		writeErr(w, http.StatusServiceUnavailable, "mail_cap", "Tjänsten kan inte skicka fler koder idag. Försök igen i morgon.")
+		return
+	}
+	id, code := newID(), newCode()
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	text := fmt.Sprintf("Din kod för att skanna %s med CBOM-analys är: %s\n\nKoden gäller i 15 minuter. Har du inte begärt den kan du bortse från det här meddelandet.\n", host, code)
+	if err := s.mail.send(ctx, email, "Din kod för CBOM-analys", text); err != nil {
+		log.Printf("kunde inte skicka e-post: %v", err)
+		writeErr(w, http.StatusBadGateway, "mail_failed", "Kunde inte skicka e-post just nu. Försök igen senare.")
+		return
+	}
+	s.mu.Lock()
+	s.pend[id] = &pending{name: name, email: email, host: host, codeMAC: s.mac("code:" + id + ":" + code), exp: time.Now().Add(15 * time.Minute)}
+	if len(s.pend) > 5000 {
+		for k, p := range s.pend {
+			if time.Now().After(p.exp) {
+				delete(s.pend, k)
+			}
+		}
+	}
+	s.mu.Unlock()
+	log.Printf("ip=%s verify_start result=sent", ipHash)
+	writeJSON(w, http.StatusOK, obj{"id": id, "expires_in": 900})
+}
+
+func (s *server) handleVerifyConfirm(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method", "Använd POST.")
+		return
+	}
+	if !sameOrigin(r) {
+		writeErr(w, http.StatusForbidden, "origin", "Otillåtet ursprung.")
+		return
+	}
+	ipHash := s.hashIP(s.clientIP(r))
+	if !s.allowRequest(ipHash) {
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många anrop. Försök igen senare.")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1024)
+	var body struct {
+		ID   string `json:"id"`
+		Code string `json:"code"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
+		return
+	}
+	s.mu.Lock()
+	p, ok := s.pend[body.ID]
+	if ok && time.Now().After(p.exp) {
+		delete(s.pend, body.ID)
+		ok = false
+	}
+	if !ok {
+		s.mu.Unlock()
+		writeErr(w, http.StatusBadRequest, "expired", "Koden har gått ut eller finns inte. Begär en ny kod.")
+		return
+	}
+	p.attempts++
+	if p.attempts > 5 {
+		delete(s.pend, body.ID)
+		s.mu.Unlock()
+		writeErr(w, http.StatusTooManyRequests, "too_many_attempts", "För många felaktiga försök. Begär en ny kod.")
+		return
+	}
+	good := hmac.Equal([]byte(s.mac("code:"+body.ID+":"+strings.TrimSpace(body.Code))), []byte(p.codeMAC))
+	host, email, name := p.host, p.email, p.name
+	if good {
+		delete(s.pend, body.ID)
+	}
+	s.mu.Unlock()
+	if !good {
+		writeErr(w, http.StatusBadRequest, "wrong_code", "Fel kod. Försök igen.")
+		return
+	}
+	tok := s.signSession(session{Host: host, Email: email, Name: name, Exp: time.Now().Add(30 * time.Minute).Unix()})
+	writeJSON(w, http.StatusOK, obj{"token": tok, "host": host, "expires_in": 1800})
 }
 
 // ---------------------------------------------------------------------------
@@ -676,11 +996,12 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	ip := s.clientIP(r)
 	ipHash := s.hashIP(ip)
+	who := "-"
 	logf := func(host, result string) {
 		if !s.cfg.logHosts && host != "-" {
 			host = "(dold)"
 		}
-		log.Printf("ip=%s host=%s result=%s ms=%d", ipHash, host, result, time.Since(start).Milliseconds())
+		log.Printf("ip=%s host=%s who=%q result=%s ms=%d", ipHash, host, who, result, time.Since(start).Milliseconds())
 	}
 
 	if r.Method != http.MethodPost {
@@ -699,7 +1020,8 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 
 	r.Body = http.MaxBytesReader(w, r.Body, 1024)
 	var body struct {
-		Host string `json:"host"`
+		Host  string `json:"host"`
+		Token string `json:"token"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
@@ -720,14 +1042,15 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 75*time.Second)
 	defer cancel()
 
-	if s.cfg.mode == "verified" {
-		vctx, vcancel := context.WithTimeout(ctx, 10*time.Second)
-		ok := s.verified(vctx, host)
-		vcancel()
+	if s.cfg.mode == "email" {
+		ss, ok := s.checkSession(body.Token, host)
 		if !ok {
-			logf(host, "verification_required")
-			writeJSON(w, http.StatusForbidden, s.challengeInfo(host))
+			logf(host, "email_required")
+			writeErr(w, http.StatusForbidden, "email_required", "Bekräfta din e-postadress för att skanna den här webbplatsen.")
 			return
+		}
+		if s.cfg.logIdentity {
+			who = ss.Email + " / " + ss.Name
 		}
 	}
 
@@ -785,6 +1108,18 @@ func main() {
 		ips:   map[string][]time.Time{},
 		scans: map[string][]time.Time{},
 		hosts: map[string]time.Time{},
+		rl:    map[string][]time.Time{},
+		pend:  map[string]*pending{},
+	}
+	switch {
+	case cfg.mailProvider == "log":
+		s.mail = logMailer{}
+		log.Println("VARNING: MAIL_PROVIDER=log skriver engångskoder i loggen. Använd bara för test.")
+	case cfg.brevoKey != "" && cfg.mailFrom != "":
+		s.mail = brevoMailer{apiKey: cfg.brevoKey, from: cfg.mailFrom, fromName: cfg.mailFromName}
+	}
+	if cfg.mode == "email" && s.mail == nil {
+		log.Fatal("MODE=email kräver BREVO_API_KEY och MAIL_FROM (eller MAIL_PROVIDER=log för test)")
 	}
 	sub, err := fs.Sub(webFS, "web")
 	if err != nil {
@@ -793,9 +1128,13 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, obj{"mode": cfg.mode})
+		writeJSON(w, http.StatusOK, obj{"mode": cfg.mode, "email_policy": cfg.emailPolicy})
 	})
 	mux.HandleFunc("/api/scan", s.handleScan)
+	if cfg.mode == "email" {
+		mux.HandleFunc("/api/verify/start", s.handleVerifyStart)
+		mux.HandleFunc("/api/verify/confirm", s.handleVerifyConfirm)
+	}
 	if os.Getenv("ENABLE_WHOAMI") == "true" {
 		// Hjälp vid driftsättning: visar vilken klient-IP servern ser. Stäng av när du verifierat.
 		mux.HandleFunc("/api/whoami", func(w http.ResponseWriter, r *http.Request) {

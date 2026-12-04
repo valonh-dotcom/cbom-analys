@@ -38,10 +38,12 @@ func TestIsPublicIP(t *testing.T) {
 
 func newTestServer() *server {
 	return &server{
-		cfg:   config{secret: []byte("0123456789abcdef"), perIPHour: 2, hostCooldown: time.Minute, dailyCap: 100},
+		cfg:   config{secret: []byte("0123456789abcdef"), perIPHour: 2, hostCooldown: time.Minute, dailyCap: 100, mailDailyCap: 2},
 		ips:   map[string][]time.Time{},
 		scans: map[string][]time.Time{},
 		hosts: map[string]time.Time{},
+		rl:    map[string][]time.Time{},
+		pend:  map[string]*pending{},
 	}
 }
 
@@ -61,10 +63,13 @@ func TestRateLimit(t *testing.T) {
 	}
 }
 
-func TestToken(t *testing.T) {
+func TestAllowNAndMailCap(t *testing.T) {
 	s := newTestServer()
-	if s.token("a.org") != s.token("a.org") || s.token("a.org") == s.token("b.org") || len(s.token("a.org")) != 32 {
-		t.Fatal("token ska vara stabil, unik per domän och 32 tecken")
+	if !s.allowN("k", 2, time.Hour) || !s.allowN("k", 2, time.Hour) || s.allowN("k", 2, time.Hour) {
+		t.Fatal("allowN ska släppa igenom exakt två")
+	}
+	if !s.allowMailToday() || !s.allowMailToday() || s.allowMailToday() {
+		t.Fatal("dagstaket för e-post ska vara två")
 	}
 }
 
@@ -87,5 +92,66 @@ func TestBlocklistFromEnvList(t *testing.T) {
 	}
 	if s.blocked("example.org") || s.blocked("notblocked.org") {
 		t.Fatal("andra domäner ska inte blockeras")
+	}
+}
+
+func TestEmailMatchesHost(t *testing.T) {
+	yes := [][2]string{{"anna@techstage.se", "www.techstage.se"}, {"anna@techstage.se", "techstage.se"}}
+	for _, c := range yes {
+		if !emailMatchesHost(c[0], c[1]) {
+			t.Errorf("borde matcha: %v", c)
+		}
+	}
+	no := [][2]string{{"anna@gmail.com", "techstage.se"}, {"anna@shop.techstage.se", "techstage.se"}, {"anna@se", "techstage.se"}, {"anna@xtechstage.se", "techstage.se"}}
+	for _, c := range no {
+		if emailMatchesHost(c[0], c[1]) {
+			t.Errorf("borde inte matcha: %v", c)
+		}
+	}
+}
+
+func TestCleanNameAndEmail(t *testing.T) {
+	if n, ok := cleanName("  Anna   Svensson "); !ok || n != "Anna Svensson" {
+		t.Error("giltigt namn nekades")
+	}
+	for _, bad := range []string{"A", "<b>Anna</b>", "Anna 123", "Anna\nSvensson!"} {
+		if _, ok := cleanName(bad); ok {
+			t.Errorf("namn borde nekas: %q", bad)
+		}
+	}
+	if e, ok := cleanEmail(" Anna@TechStage.se "); !ok || e != "anna@techstage.se" {
+		t.Error("giltig e-post nekades")
+	}
+	for _, bad := range []string{"", "a b@x.se", "a@b", "\"x\"@y.se", "Anna <a@b.se>", "a@b.se,c@d.se"} {
+		if _, ok := cleanEmail(bad); ok {
+			t.Errorf("e-post borde nekas: %q", bad)
+		}
+	}
+}
+
+func TestSessionToken(t *testing.T) {
+	s := newTestServer()
+	tok := s.signSession(session{Host: "a.org", Email: "x@a.org", Name: "X Y", Exp: time.Now().Add(time.Minute).Unix()})
+	if ss, ok := s.checkSession(tok, "a.org"); !ok || ss.Email != "x@a.org" {
+		t.Fatal("giltig token nekades")
+	}
+	if _, ok := s.checkSession(tok, "b.org"); ok {
+		t.Fatal("token för fel värdnamn godkändes")
+	}
+	if _, ok := s.checkSession(tok+"x", "a.org"); ok {
+		t.Fatal("manipulerad token godkändes")
+	}
+	old := s.signSession(session{Host: "a.org", Exp: time.Now().Add(-time.Minute).Unix()})
+	if _, ok := s.checkSession(old, "a.org"); ok {
+		t.Fatal("utgången token godkändes")
+	}
+}
+
+func TestCodeFormat(t *testing.T) {
+	for i := 0; i < 50; i++ {
+		c := newCode()
+		if len(c) != 6 {
+			t.Fatalf("koden ska vara sex siffror: %q", c)
+		}
 	}
 }
