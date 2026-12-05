@@ -58,3 +58,20 @@ Tjänsten skickar en engångskod till användaren. Renders gratisplan blockerar 
 - **Spärra en domän:** antingen på admin-sidan (direkt) eller genom att lägga domänen i `BLOCKLIST` i Render (till exempel `exempel.se,annan.com`), vilket sparas bestående men kräver omdeploy. Gör gärna båda.
 - **Historiken och omstarter:** på gratisplanen finns ingen disk, så historiken och admin-spärrar finns bara i minnet och försvinner vid omstart eller när tjänsten vilar. För bestående historik behövs en betald plan med en disk (se kommentaren i `render.yaml`), och `HISTORY_FILE=/data/history.jsonl`. Alternativt kan du skicka Renders loggar till en extern loggtjänst.
 - **Rensning:** poster äldre än `RETENTION_DAYS` (standard 30) tas bort automatiskt.
+
+## 8. Spara historik och spärrlista permanent (Upstash)
+
+Utan lagring finns historiken och admin-spärrar bara i minnet och försvinner vid omstart. Gratisplanen på Render har ingen disk, så använd en liten extern Redis-databas:
+
+1. Skapa ett gratiskonto på upstash.com och en **Redis-databas**. Välj en EU-region (till exempel Frankfurt eller Irland). Gratisnivån räcker gott (500 000 kommandon per månad, 256 MB enligt de uppgifter jag hittade, kontrollera aktuella gränser).
+2. Öppna databasen och kopiera **REST-URL:en** och **REST-token** (inte Redis-adressen med port 6379).
+3. Lägg in i Render: `UPSTASH_REDIS_REST_URL` (börjar med `https://`) och `UPSTASH_REDIS_REST_TOKEN`. Spara.
+4. Efter omdeploy sparas historiken och admin-spärrarna i databasen. Du ser det i loggen ("sparas i Upstash") och på admin-sidan ("Sparas permanent i Upstash").
+
+Tänk på att Upstash blir ett personuppgiftsbiträde (namn och e-post i historiken). Teckna biträdesavtal, välj EU-region och lägg till leverantören i integritetspolicyn. Posterna rensas efter `RETENTION_DAYS`.
+
+**Varför inte spara spärrar direkt i Renders miljövariabler från admin-sidan?** Det går tekniskt via Renders API, men kräver en API-nyckel som ger tillgång till hela ditt Render-konto och alla hemligheter, och varje ändring startar om tjänsten. Det är ett onödigt stort risktagande. `BLOCKLIST` i Render fungerar fortfarande för spärrar du vill hantera där.
+
+## 9. Administratörer skannar utan begränsningar
+
+Inloggade administratörer kan skanna alla publika webbplatser utan e-postverifiering, domänkrav eller väntetid. På admin-sidan: **Öppna skannern** (du är då inloggad som admin). Alla skanningar loggas med din e-post, namnet "admin", IP och tid. Spärrlistan och skyddet mot interna adresser gäller även för admin.

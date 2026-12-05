@@ -45,6 +45,7 @@ Köra på Render: se [../RENDER.md](../RENDER.md).
 | `LOG_IP` | `hash` | `hash`: IP-adressen pseudonymiseras i logg och historik. `plain`: riktig IP-adress (IPv6 som /64). Uppdatera integritetspolicyn om du väljer `plain`. |
 | `RETENTION_DAYS` | `30` | Hur länge historiken sparas. Äldre poster rensas automatiskt. |
 | `HISTORY_FILE` | tom | Fil där historiken sparas (JSON-rader). Utan fil finns historiken bara i minnet och försvinner vid omstart. Kräver en disk på Render. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | tom | Permanent lagring av historik och spärrlista i Upstash Redis (REST). Överlever omstarter och omdeployer, kräver ingen disk. Båda måste sättas. |
 | `ADMIN_EMAILS` | tom | Administratörer, kommaseparerade e-postadresser. De loggar in på `/admin.html` med en engångskod som skickas till adressen. Kräver e-postinställningarna. |
 | `ADMIN_TOKEN` | tom | Valfritt reservlösenord (minst 20 tecken) till admin. Lämna tomt om du bara vill använda e-postinloggning. |
 
@@ -63,6 +64,8 @@ Skydd mot missbruk av e-postutskicket: namnfältet tillåter bara bokstäver och
 - **Admin-inloggning:** lägg administratörernas adresser i `ADMIN_EMAILS`. Inloggningen sker med e-postkod (10 minuter) och ger en session på 30 minuter. Adressen kontrolleras vid varje anrop, så en borttagen administratör förlorar åtkomsten direkt efter omdeploy. Alla adminåtgärder (inloggning, sökning, CSV, spärr) loggas som händelsen `admin`.
 - **Historik:** varje bekräftad skanning och varje skickad kod sparas med tid, värdnamn, e-post, namn och IP (enligt `LOG_IDENTITY` och `LOG_IP`). Öppna `/admin.html`, ange `ADMIN_TOKEN`, sök på domän, e-post, namn eller IP, och ladda ner CSV.
 - **Spärra en domän:** på `/admin.html` (gäller direkt) och/eller i variabeln `BLOCKLIST` i Render (kommaseparerad, bestående). Spärren gäller även underdomäner och stoppar både koder och skanningar.
+- **Spärrlistan i admin:** visar alla spärrar och varifrån de kommer (Render-variabeln `BLOCKLIST`, fil eller admin). Spärrar som lagts till i admin kan hävas med knappen "Häv spärr". Spärrar från `BLOCKLIST` ändras i Render.
+- **Administratörer skannar utan begränsningar:** den som är inloggad som admin slipper e-postverifiering, domänkrav och väntetid, och kan skanna alla publika webbplatser. Skanningen loggas ändå (e-post, namn "admin", IP, tid). Spärrlistan och skyddet mot interna adresser gäller även admin.
 - **Varaktighet:** historik och spärrar som läggs till på admin-sidan finns bara kvar efter en omstart om `HISTORY_FILE` respektive `BLOCKLIST_FILE` pekar på en disk.
 
 ## Skydd som finns inbyggda

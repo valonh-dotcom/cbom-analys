@@ -23,7 +23,7 @@ services:
       - key: ENABLE_WHOAMI
         value: "true"          # sätt till false (eller ta bort) när klient-IP är verifierad
       - key: CONTACT
-        sync: false            # din e-post för security.txt
+        value: info@techstage.se   # visas i /.well-known/security.txt
       - key: BLOCKLIST
         sync: false            # valfritt: spärrade domäner, kommaseparerade
       - key: LOG_HOSTS
@@ -34,6 +34,10 @@ services:
         value: hash            # hash = pseudonymiserad IP i logg och historik. plain = riktig IP (uppdatera integritetspolicyn)
       - key: RETENTION_DAYS
         value: "30"            # hur länge historiken sparas
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false            # permanent lagring av historik och spärrlista (Upstash Redis, se RENDER.md)
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
       - key: ADMIN_EMAILS
         sync: false            # administratörer som loggar in på /admin.html med e-postkod, kommaseparerade
       - key: ADMIN_TOKEN

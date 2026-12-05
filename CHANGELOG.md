@@ -2,6 +2,10 @@
 
 ## 0.2.0
 
+- Spärrlista i admin med möjlighet att häva spärrar. Admin-sidan har fått enklare layout med flikar (Historik, Spärrade domäner, Adminlogg).
+- Permanent lagring av historik och spärrar i Upstash Redis (valfritt).
+- Administratörer kan skanna alla publika webbplatser utan e-postverifiering, med full loggning.
+- Rättat fel där inloggning med token loggade ut direkt (tom spärrlista gav null).
 - Engelska och svenska i webbsidan (språkväxlare), samt engelska versioner av villkor, integritetspolicy och Om skannern.
 - Väntetiden för en webbplats kontrolleras innan e-poststeget, så användaren slipper verifiera i onödan.
 - Fälten för e-post och kod rensas när man skannar en ny domän.

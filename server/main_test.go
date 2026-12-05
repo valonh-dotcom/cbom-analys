@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -224,5 +226,55 @@ func TestAdminAuth(t *testing.T) {
 		if _, ok := s.adminOK(httptest.NewRecorder(), mk(tok)); ok {
 			t.Fatalf("ska nekas: %s", name)
 		}
+	}
+}
+
+func TestBlockItems(t *testing.T) {
+	s := newTestServer()
+	s.cfg.blocklist = []string{"env.org"}
+	s.dyn = []string{"admin.org", "env.org"}
+	items := s.blockItems()
+	if len(items) != 2 || items[0].Source != "env" || items[0].Removable || items[1].Source != "admin" || !items[1].Removable {
+		t.Fatalf("oväntad spärrlista: %+v", items)
+	}
+}
+
+func TestUpstashClient(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer tok" {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"error":"unauthorized"}`))
+			return
+		}
+		var cmd []string
+		_ = json.NewDecoder(r.Body).Decode(&cmd)
+		switch cmd[0] {
+		case "ZRANGE":
+			e, _ := json.Marshal(histEntry{Time: time.Now().UTC(), Event: "scan", Host: "a.org", Result: "ok"})
+			out, _ := json.Marshal(obj{"result": []string{string(e)}})
+			_, _ = w.Write(out)
+		case "SMEMBERS":
+			_, _ = w.Write([]byte(`{"result":["x.org","y.org"]}`))
+		default:
+			_, _ = w.Write([]byte(`{"result":1}`))
+		}
+	}))
+	defer srv.Close()
+	ctx := context.Background()
+	u := &upstash{url: srv.URL, token: "tok", hc: srv.Client()}
+	h, err := u.loadHist(ctx, 10)
+	if err != nil || len(h) != 1 || h[0].Host != "a.org" {
+		t.Fatalf("historik: %v %+v", err, h)
+	}
+	b, err := u.loadBlocks(ctx)
+	if err != nil || len(b) != 2 {
+		t.Fatalf("spärrar: %v %v", err, b)
+	}
+	if err := u.addHist(ctx, histEntry{Time: time.Now(), Host: "b.org"}); err != nil {
+		t.Fatal(err)
+	}
+	bad := &upstash{url: srv.URL, token: "fel", hc: srv.Client()}
+	if err := bad.addBlock(ctx, "x.org"); err == nil {
+		t.Fatal("fel token ska ge fel")
 	}
 }

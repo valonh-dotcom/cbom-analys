@@ -71,6 +71,7 @@ button:disabled{opacity:.6;cursor:progress}
 <h1>CBOM-analys</h1>
 <p class="lead">Kartlägg kryptografin bakom en webbplats: TLS-versioner, certifikat och beredskap för post-kvantkryptografi (PQC). Du får en tydlig bedömning med rekommendationer och källor, och kan exportera resultatet som CycloneDX 1.6 (CBOM).</p>
 
+<div id="adminBar" class="status info" role="status" hidden><span aria-hidden="true">i</span><span class="stxt"><span>Du är inloggad som administratör</span> <b id="adminMail"></b>. <span>Skanningar kräver ingen e-postverifiering och loggas.</span> <a href="/admin.html">Till admin</a> · <button type="button" id="adminOut" class="link">Logga ut admin</button></span></div>
 <section class="card">
   <h2>Skanna en webbplats</h2>
   <p class="note" style="margin:0 0 10px">Ange ett värdnamn eller en adress. Standardport är 443.</p>
@@ -223,6 +224,11 @@ const EN={
 "Skanningen körs på vår server. Innan en skanning bekräftar du ditt namn och din e-postadress med en engångskod. Port 443 skannas.":"The scan runs on our server. Before a scan you confirm your name and email address with a one-time code. Port 443 is scanned.",
 "Skanningen körs på vår server. Skanna bara webbplatser du äger eller har tillstånd att testa. Port 443 skannas.":"The scan runs on our server. Only scan websites you own or have permission to test. Port 443 is scanned.",
 "bomFormat är inte CycloneDX":"bomFormat is not CycloneDX",
+"Du är inloggad som administratör":"You are signed in as administrator",
+"Skanningar kräver ingen e-postverifiering och loggas.":"Scans need no email verification and are logged.",
+"Till admin":"To admin","Logga ut admin":"Sign out admin",
+"Admin-sessionen har gått ut. Logga in som admin igen, eller bekräfta med e-post.":"The admin session has expired. Sign in as admin again, or confirm by email.",
+"Du är utloggad som admin.":"You are signed out as admin.",
 /* serverns svar */
 "För många anrop. Försök igen senare.":"Too many requests. Please try again later.",
 "Använd POST.":"Use POST.","Otillåtet ursprung.":"Origin not allowed.","Ogiltig begäran.":"Invalid request.",
@@ -458,13 +464,17 @@ function normTarget(s){
 $("#scanNote").textContent=LOCAL?"Skanningen körs lokalt på din dator. Skanna bara webbplatser du äger eller har tillstånd att testa.":"En webbläsare kan inte själv göra TLS-handskakningar, så skanningen sker lokalt. Hämta CbomApp-paketet från projektets Releases-sida, dubbelklicka på CbomApp.cmd och använd sidan som öppnas på http://localhost:8787. Alternativt kör du kommandot som visas här och läser in cbom.json nedan. Skanna bara webbplatser du äger eller har tillstånd att testa.";
 /* ---------- Publik tjänst (backend) ---------- */
 let API=null,SESS={},PEND=null;
+let ADMTOK="",ADMMAIL="";
+try{ADMTOK=sessionStorage.getItem("cbom-admin-token")||"";ADMMAIL=sessionStorage.getItem("cbom-admin-email")||""}catch(e){}
+function adminLogout(){ADMTOK="";ADMMAIL="";try{sessionStorage.removeItem("cbom-admin-token");sessionStorage.removeItem("cbom-admin-email")}catch(e){}$("#adminBar").hidden=true;$("#consent").closest("p").hidden=false}
+function showAdminBar(){if(!ADMTOK)return;$("#adminBar").hidden=false;$("#adminMail").textContent=ADMMAIL;$("#consent").closest("p").hidden=true;trNode($("#adminBar"))}
 async function post(url,body){
   const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   let j={};try{j=await r.json()}catch(e){}
   return{ok:r.ok,status:r.status,j};
 }
 try{fetch("/api/config").then(r=>r.ok?r.json():null).then(j=>{
-  if(!j||!j.mode)return;API=j;
+  if(!j||!j.mode)return;API=j;showAdminBar();
   $("#pqc").closest("p").hidden=true;$("#apiBox").hidden=false;
   $("#scanNote").textContent=j.mode==="email"?"Skanningen körs på vår server. Innan en skanning bekräftar du ditt namn och din e-postadress med en engångskod. Port 443 skannas.":"Skanningen körs på vår server. Skanna bara webbplatser du äger eller har tillstånd att testa. Port 443 skannas.";
   document.querySelector("footer").insertAdjacentHTML("beforeend",' <a href="/villkor.html" data-en="/terms.html">Villkor</a> · <a href="/integritet.html" data-en="/privacy.html">Integritet</a> · <a href="/om-skannern.html" data-en="/about-scanner.html">Om skannern</a>');fixLinks();trNode(document.querySelector("footer"));trNode($("#scanNote"));
@@ -482,11 +492,12 @@ async function apiScan(){
   if(!raw){smsg("Ange ett värdnamn, till exempel example.org.",true);return}
   const [h,p]=raw.split(":");
   if(p!=="443"){smsg("Den publika tjänsten skannar bara port 443.",true);return}
-  if(!$("#consent").checked){smsg("Bekräfta att du äger webbplatsen eller har tillstånd att skanna den.",true);return}
+  if(!ADMTOK&&!$("#consent").checked){smsg("Bekräfta att du äger webbplatsen eller har tillstånd att skanna den.",true);return}
   $("#mailBox").hidden=true;smsg("Skannar "+h+" … det tar vanligtvis 20–40 sekunder. Lämna inte sidan.","busy");setBusy(true);
   try{
-    const res=await post("/api/scan",{host:h,token:SESS[h]||""});
+    const res=await post("/api/scan",{host:h,token:ADMTOK||SESS[h]||""});
     if(!res.ok){
+      if(res.j.code==="email_required"&&ADMTOK){adminLogout();smsg("Admin-sessionen har gått ut. Logga in som admin igen, eller bekräfta med e-post.",true);return}
       if(res.j.code==="email_required"){PEND={host:h};showMail(h);smsg("Bekräfta din e-postadress för att skanna "+h+".");return}
       smsg(res.j.error||("Fel "+res.status),true);return;
     }
@@ -641,6 +652,7 @@ function doExport(k,id){
   out=text;tab="exp";render();
   try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click()}catch(e){}
 }
+$("#adminOut").onclick=()=>{adminLogout();smsg("Du är utloggad som admin.")};
 document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
 (function(){let l="";try{l=localStorage.getItem("cbom-lang")||""}catch(e){}
   if(l!=="sv"&&l!=="en")l=(navigator.language||"").toLowerCase().startsWith("sv")?"sv":"en";

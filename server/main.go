@@ -79,6 +79,8 @@ type config struct {
 	retentionDays int
 	adminToken    string
 	adminEmails   []string
+	upstashURL    string
+	upstashToken  string
 }
 
 func env(key, def string) string {
@@ -129,6 +131,8 @@ func loadConfig() config {
 		retentionDays: envInt("RETENTION_DAYS", 30),
 		adminToken:    os.Getenv("ADMIN_TOKEN"),
 		adminEmails:   parseList(os.Getenv("ADMIN_EMAILS")),
+		upstashURL:    strings.TrimRight(os.Getenv("UPSTASH_REDIS_REST_URL"), "/"),
+		upstashToken:  os.Getenv("UPSTASH_REDIS_REST_TOKEN"),
 	}
 	if c.addr == "" {
 		// Render och liknande plattformar anger porten i PORT.
@@ -143,6 +147,12 @@ func loadConfig() config {
 	}
 	if c.mode != "email" && c.mode != "open" {
 		log.Fatal("MODE måste vara email eller open")
+	}
+	if (c.upstashURL == "") != (c.upstashToken == "") {
+		log.Fatal("UPSTASH_REDIS_REST_URL och UPSTASH_REDIS_REST_TOKEN måste sättas tillsammans")
+	}
+	if c.upstashURL != "" && !strings.HasPrefix(c.upstashURL, "https://") {
+		log.Fatal("UPSTASH_REDIS_REST_URL måste börja med https://")
 	}
 	for _, e := range c.adminEmails {
 		if !strings.Contains(e, "@") {
@@ -255,6 +265,7 @@ type server struct {
 	mailN   int
 	hist    []histEntry
 	dyn     []string
+	db      *upstash
 }
 
 func (s *server) mac(msg string) string {
@@ -622,6 +633,9 @@ func (s *server) pruneLocked() {
 }
 
 func (s *server) record(e histEntry) {
+	if s.db != nil {
+		go s.persistHist(e)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.hist = append(s.hist, e)
@@ -641,6 +655,20 @@ func (s *server) record(e histEntry) {
 }
 
 func (s *server) loadHistory() {
+	if s.db != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		entries, err := s.db.loadHist(ctx, 20000)
+		if err != nil {
+			log.Printf("kunde inte läsa historik från Upstash: %v", err)
+			return
+		}
+		s.mu.Lock()
+		s.hist = entries
+		s.pruneLocked()
+		s.mu.Unlock()
+		return
+	}
 	if s.cfg.historyFile == "" {
 		return
 	}
@@ -666,6 +694,13 @@ func (s *server) rewriteHistory() {
 	s.pruneLocked()
 	entries := append([]histEntry(nil), s.hist...)
 	s.mu.Unlock()
+	if s.db != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := s.db.pruneHist(ctx, time.Now().AddDate(0, 0, -s.cfg.retentionDays)); err != nil {
+			log.Printf("kunde inte rensa historik i Upstash: %v", err)
+		}
+	}
 	if s.cfg.historyFile == "" {
 		return
 	}
@@ -870,7 +905,7 @@ func (s *server) handleAdminHistory(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="scanhistorik.csv"`)
 		cw := csv.NewWriter(w)
-		_ = cw.Write([]string{"tid", "handelse", "varddnamn", "e-post", "namn", "ip", "resultat"})
+		_ = cw.Write([]string{"tid", "handelse", "vardnamn", "e-post", "namn", "ip", "resultat"})
 		for _, e := range out {
 			_ = cw.Write([]string{e.Time.UTC().Format(time.RFC3339), e.Event, csvSafe(e.Host), csvSafe(e.Email), csvSafe(e.Name), e.IP, e.Result})
 		}
@@ -880,7 +915,230 @@ func (s *server) handleAdminHistory(w http.ResponseWriter, r *http.Request) {
 	if len(out) > 1000 {
 		out = out[:1000]
 	}
-	writeJSON(w, http.StatusOK, obj{"entries": out, "retention_days": s.cfg.retentionDays, "persistent": s.cfg.historyFile != ""})
+	storage := "memory"
+	if s.db != nil {
+		storage = "upstash"
+	} else if s.cfg.historyFile != "" {
+		storage = "file"
+	}
+	if out == nil {
+		out = []histEntry{}
+	}
+	writeJSON(w, http.StatusOK, obj{"entries": out, "retention_days": s.cfg.retentionDays, "storage": storage})
+}
+
+// upstash är en minimal klient för Upstash Redis REST-API:t (POST med kommandot som JSON-array).
+type upstash struct {
+	url   string
+	token string
+	hc    *http.Client
+}
+
+const (
+	histKey  = "cbom:hist"
+	blockKey = "cbom:block"
+)
+
+func (u *upstash) do(ctx context.Context, args ...any) (json.RawMessage, error) {
+	body, err := json.Marshal(args)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.url, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+u.token)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := u.hc.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Result json.RawMessage `json:"result"`
+		Error  string          `json:"error"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, fmt.Errorf("oväntat svar från Upstash (status %d)", resp.StatusCode)
+	}
+	if out.Error != "" {
+		return nil, errors.New(out.Error)
+	}
+	if resp.StatusCode/100 != 2 {
+		return nil, fmt.Errorf("Upstash svarade %d", resp.StatusCode)
+	}
+	return out.Result, nil
+}
+
+func (u *upstash) addHist(ctx context.Context, e histEntry) error {
+	b, err := json.Marshal(e)
+	if err != nil {
+		return err
+	}
+	_, err = u.do(ctx, "ZADD", histKey, strconv.FormatInt(e.Time.Unix(), 10), string(b))
+	return err
+}
+
+func (u *upstash) pruneHist(ctx context.Context, cut time.Time) error {
+	_, err := u.do(ctx, "ZREMRANGEBYSCORE", histKey, "-inf", strconv.FormatInt(cut.Unix(), 10))
+	return err
+}
+
+// loadHist läser de senaste limit posterna, äldst först.
+func (u *upstash) loadHist(ctx context.Context, limit int) ([]histEntry, error) {
+	res, err := u.do(ctx, "ZRANGE", histKey, strconv.Itoa(-limit), "-1")
+	if err != nil {
+		return nil, err
+	}
+	var members []string
+	if err := json.Unmarshal(res, &members); err != nil {
+		return nil, err
+	}
+	out := make([]histEntry, 0, len(members))
+	for _, m := range members {
+		var e histEntry
+		if json.Unmarshal([]byte(m), &e) == nil {
+			out = append(out, e)
+		}
+	}
+	return out, nil
+}
+
+func (u *upstash) addBlock(ctx context.Context, d string) error {
+	_, err := u.do(ctx, "SADD", blockKey, d)
+	return err
+}
+
+func (u *upstash) delBlock(ctx context.Context, d string) error {
+	_, err := u.do(ctx, "SREM", blockKey, d)
+	return err
+}
+
+func (u *upstash) loadBlocks(ctx context.Context) ([]string, error) {
+	res, err := u.do(ctx, "SMEMBERS", blockKey)
+	if err != nil {
+		return nil, err
+	}
+	var list []string
+	if err := json.Unmarshal(res, &list); err != nil {
+		return nil, err
+	}
+	return list, nil
+}
+
+func (s *server) persistHist(e histEntry) {
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	if err := s.db.addHist(ctx, e); err != nil {
+		log.Printf("kunde inte spara historik i Upstash: %v", err)
+	}
+}
+
+func (s *server) loadBlocks() {
+	if s.db == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	list, err := s.db.loadBlocks(ctx)
+	if err != nil {
+		log.Printf("kunde inte läsa spärrlistan från Upstash: %v", err)
+		return
+	}
+	s.mu.Lock()
+	s.dyn = list
+	s.mu.Unlock()
+}
+
+type blockItem struct {
+	Domain    string `json:"domain"`
+	Source    string `json:"source"`
+	Removable bool   `json:"removable"`
+}
+
+func hasStr(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *server) fileBlocks() []string {
+	if s.cfg.blocklistFile == "" {
+		return nil
+	}
+	data, err := os.ReadFile(s.cfg.blocklistFile)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, line := range strings.Split(string(data), "\n") {
+		if i := strings.Index(line, "#"); i >= 0 {
+			line = line[:i]
+		}
+		if e := strings.ToLower(strings.TrimSpace(line)); e != "" {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func (s *server) blockItems() []blockItem {
+	items := []blockItem{}
+	seen := map[string]bool{}
+	add := func(list []string, source string, removable bool) {
+		for _, d := range list {
+			if !seen[d] {
+				seen[d] = true
+				items = append(items, blockItem{Domain: d, Source: source, Removable: removable})
+			}
+		}
+	}
+	s.mu.Lock()
+	dyn := append([]string(nil), s.dyn...)
+	s.mu.Unlock()
+	add(s.cfg.blocklist, "env", false)
+	add(s.fileBlocks(), "file", true)
+	add(dyn, "admin", true)
+	return items
+}
+
+func (s *server) blockStorage() string {
+	switch {
+	case s.db != nil:
+		return "upstash"
+	case s.cfg.blocklistFile != "":
+		return "file"
+	}
+	return "memory"
+}
+
+func readDomain(w http.ResponseWriter, r *http.Request) (string, bool) {
+	r.Body = http.MaxBytesReader(w, r.Body, 512)
+	var body struct {
+		Domain string `json:"domain"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
+		return "", false
+	}
+	d, ok := normalizeHost(body.Domain)
+	if !ok {
+		writeErr(w, http.StatusBadRequest, "invalid_host", "Ogiltig domän. Ange till exempel example.org.")
+		return "", false
+	}
+	return d, true
+}
+
+func (s *server) blockResponse(w http.ResponseWriter) {
+	writeJSON(w, http.StatusOK, obj{"items": s.blockItems(), "storage": s.blockStorage()})
 }
 
 func (s *server) handleAdminBlock(w http.ResponseWriter, r *http.Request) {
@@ -889,34 +1147,88 @@ func (s *server) handleAdminBlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodPost {
-		r.Body = http.MaxBytesReader(w, r.Body, 512)
-		var body struct {
-			Domain string `json:"domain"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
-			return
-		}
-		d, valid := normalizeHost(body.Domain)
-		if !valid {
-			writeErr(w, http.StatusBadRequest, "invalid_host", "Ogiltig domän.")
+		d, ok := readDomain(w, r)
+		if !ok {
 			return
 		}
 		s.mu.Lock()
-		s.dyn = append(s.dyn, d)
+		if !hasStr(s.dyn, d) {
+			s.dyn = append(s.dyn, d)
+		}
 		s.mu.Unlock()
 		s.record(s.adminEntry(r, who, d, "block"))
-		if f := s.cfg.blocklistFile; f != "" {
+		if s.db != nil {
+			ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+			err := s.db.addBlock(ctx, d)
+			cancel()
+			if err != nil {
+				log.Printf("kunde inte spara spärr i Upstash: %v", err)
+				writeErr(w, http.StatusBadGateway, "storage_failed", "Spärren gäller nu men kunde inte sparas permanent. Försök igen.")
+				return
+			}
+		} else if f := s.cfg.blocklistFile; f != "" {
 			if fh, err := os.OpenFile(f, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
 				_, _ = fh.WriteString(d + "\n")
 				fh.Close()
 			}
 		}
 	}
+	s.blockResponse(w)
+}
+
+func (s *server) handleAdminUnblock(w http.ResponseWriter, r *http.Request) {
+	who, ok := s.adminOK(w, r)
+	if !ok {
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method", "Använd POST.")
+		return
+	}
+	d, ok := readDomain(w, r)
+	if !ok {
+		return
+	}
+	removed := false
 	s.mu.Lock()
-	added := append([]string(nil), s.dyn...)
+	for i, x := range s.dyn {
+		if x == d {
+			s.dyn = append(s.dyn[:i], s.dyn[i+1:]...)
+			removed = true
+			break
+		}
+	}
 	s.mu.Unlock()
-	writeJSON(w, http.StatusOK, obj{"env": s.cfg.blocklist, "added": added, "persistent": s.cfg.blocklistFile != ""})
+	if s.db != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		if err := s.db.delBlock(ctx, d); err != nil {
+			log.Printf("kunde inte ta bort spärr i Upstash: %v", err)
+		}
+		cancel()
+	}
+	if f := s.cfg.blocklistFile; f != "" {
+		var keep []string
+		for _, l := range s.fileBlocks() {
+			if l == d {
+				removed = true
+			} else {
+				keep = append(keep, l)
+			}
+		}
+		if removed {
+			_ = os.WriteFile(f, []byte(strings.Join(keep, "\n")+"\n"), 0o600)
+		}
+	}
+	if !removed {
+		if hasStr(s.cfg.blocklist, d) {
+			writeErr(w, http.StatusBadRequest, "env_block", "Domänen är spärrad via miljövariabeln BLOCKLIST i Render. Ta bort den där.")
+		} else {
+			writeErr(w, http.StatusNotFound, "not_found", "Domänen finns inte i spärrlistan.")
+		}
+		return
+	}
+	s.record(s.adminEntry(r, who, d, "unblock"))
+	s.blockResponse(w)
 }
 
 func (s *server) handleVerifyStart(w http.ResponseWriter, r *http.Request) {
@@ -1445,8 +1757,12 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	adminWho := ""
+	if ss, valid := s.checkSession(body.Token, "admin"); valid && s.isAdminEmail(ss.Email) {
+		adminWho = ss.Email // administratörer slipper e-postverifiering och väntetid, men loggas
+	}
 	hk := s.mac("host:" + host)[:16]
-	if left := s.cooldownLeft(hk); left > 0 {
+	if left := s.cooldownLeft(hk); left > 0 && adminWho == "" {
 		logf(host, "cooldown")
 		writeErr(w, http.StatusTooManyRequests, "cooldown", fmt.Sprintf("Webbplatsen skannades nyss. Försök igen om %d minuter.", int(left.Minutes())+1))
 		return
@@ -1454,7 +1770,12 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 75*time.Second)
 	defer cancel()
 
-	if s.cfg.mode == "email" {
+	if adminWho != "" {
+		sEmail, sName = adminWho, "admin"
+		if s.cfg.logIdentity {
+			who = adminWho + " / admin"
+		}
+	} else if s.cfg.mode == "email" {
 		ss, ok := s.checkSession(body.Token, host)
 		if !ok {
 			logf(host, "email_required")
@@ -1467,10 +1788,12 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if allowed, msg := s.allowScan(ipHash, hk); !allowed {
-		logf(host, "rate_limited")
-		writeErr(w, http.StatusTooManyRequests, "rate_limited", msg)
-		return
+	if adminWho == "" {
+		if allowed, msg := s.allowScan(ipHash, hk); !allowed {
+			logf(host, "rate_limited")
+			writeErr(w, http.StatusTooManyRequests, "rate_limited", msg)
+			return
+		}
 	}
 
 	select {
@@ -1530,7 +1853,12 @@ func main() {
 	case cfg.brevoKey != "" && cfg.mailFrom != "":
 		s.mail = brevoMailer{apiKey: cfg.brevoKey, from: cfg.mailFrom, fromName: cfg.mailFromName}
 	}
+	if cfg.upstashURL != "" {
+		s.db = &upstash{url: cfg.upstashURL, token: cfg.upstashToken, hc: &http.Client{Timeout: 8 * time.Second}}
+		log.Println("Historik och spärrlista sparas i Upstash Redis.")
+	}
 	s.loadHistory()
+	s.loadBlocks()
 	go func() {
 		for range time.Tick(6 * time.Hour) {
 			s.rewriteHistory()
@@ -1560,6 +1888,7 @@ func main() {
 		mux.HandleFunc("/admin/api/config", s.handleAdminConfig)
 		mux.HandleFunc("/admin/api/history", s.handleAdminHistory)
 		mux.HandleFunc("/admin/api/block", s.handleAdminBlock)
+		mux.HandleFunc("/admin/api/unblock", s.handleAdminUnblock)
 	}
 	if len(cfg.adminEmails) > 0 {
 		mux.HandleFunc("/admin/api/login/start", s.handleAdminLoginStart)

@@ -6,143 +6,277 @@
 <meta name="robots" content="noindex">
 <title>Admin – CBOM-analys</title>
 <style>
-:root{--bg:#eef2f5;--panel:#fff;--ink:#14212b;--muted:#566874;--line:#d3dce3;--accent:#0b5c8a;--bad:#a8231b;--ok:#1b7a50;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1a22;--panel:#172530;--ink:#e6eef3;--muted:#98aab7;--line:#2b3d4a;--accent:#6db8e8;--bad:#ff9e94;--ok:#6fd3a0}}
+:root{--bg:#eef2f5;--panel:#fff;--ink:#14212b;--muted:#566874;--line:#d3dce3;--accent:#0b5c8a;--ok:#1b7a50;--okbg:#dff3e8;--bad:#a8231b;--badbg:#fbdcd8;--warn:#8a5a00;--warnbg:#fbeccb;--info:#0b5c8a;--infobg:#dcebf5;--neu:#4a5d6b;--neubg:#e3e9ee;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a22;--panel:#172530;--ink:#e6eef3;--muted:#98aab7;--line:#2b3d4a;--accent:#6db8e8;--ok:#6fd3a0;--okbg:#14392a;--bad:#ff9e94;--badbg:#46201c;--warn:#f0c060;--warnbg:#3d2f0c;--info:#6db8e8;--infobg:#14344a;--neu:#a6b8c4;--neubg:#22313c}}
+*{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,Arial,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:24px 16px 56px}
-h1{font-size:1.6rem;margin:0 0 12px}h2{font-size:1.1rem;margin:0 0 8px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
-input,button,select{font:inherit;padding:7px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
-button{cursor:pointer;background:var(--panel)}button.primary{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:700}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted)}
-.wrap{overflow-x:auto}.note{color:var(--muted);font-size:.9rem}.err{color:var(--bad)}.ok{color:var(--ok)}
+.shell{max-width:1120px;margin:0 auto;padding:16px 16px 64px}
+header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+header.top h1{font-size:1.4rem;margin:0;flex:1 1 auto}
+.chip{background:var(--neubg);color:var(--neu);border-radius:99px;padding:3px 12px;font-size:.9rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+h2{font-size:1.1rem;margin:0 0 4px}
+label{display:block;font-weight:600;margin:0 0 4px}
+input,select,button{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+button{background:var(--panel);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:700}
+button.danger{color:var(--bad);border-color:var(--bad)}
+button:disabled{opacity:.6;cursor:progress}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.field{flex:1 1 220px}.field input,.field select{width:100%}
+.note{color:var(--muted);font-size:.92rem;margin:6px 0 0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 16px}
+.tabs button[aria-selected=true]{border-color:var(--accent);font-weight:700}
+.toast{position:sticky;top:8px;z-index:5;display:flex;gap:10px;align-items:flex-start;border-radius:8px;padding:10px 14px;margin-bottom:12px;border:1px solid var(--line);background:var(--infobg);color:var(--ink)}
+.toast[hidden]{display:none}.toast.ok{background:var(--okbg);color:var(--ok);border-color:var(--ok)}.toast.err{background:var(--badbg);color:var(--bad);border-color:var(--bad)}
+.toast span{flex:1}.toast button{padding:0 8px;border:0;background:none;color:inherit}
+.banner{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin-bottom:16px}
+.scroll{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);color:var(--muted);font-weight:600;z-index:1}
+tbody tr:hover{background:var(--neubg)}
+td.wrapc{white-space:normal;word-break:break-word}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:.88rem}
+.b{display:inline-block;border-radius:99px;padding:1px 10px;font-size:.82rem;font-weight:600}
+.b.ok{background:var(--okbg);color:var(--ok)}.b.bad{background:var(--badbg);color:var(--bad)}.b.warn{background:var(--warnbg);color:var(--warn)}.b.info{background:var(--infobg);color:var(--info)}.b.neu{background:var(--neubg);color:var(--neu)}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+.steps{display:flex;gap:8px;color:var(--muted);font-size:.9rem;margin:0 0 12px}.steps b{color:var(--ink)}
+details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<main>
-<h1>Admin – CBOM-analys</h1>
-<div class="card" id="loginCard">
-  <h2>Logga in</h2>
+<div class="shell">
+<header class="top">
+  <h1>Admin – CBOM-analys</h1>
+  <span class="chip" id="userChip" hidden></span>
+  <button id="openScanner" hidden>Öppna skannern</button>
+  <button id="logout" hidden>Logga ut</button>
+</header>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button id="toastClose" aria-label="Stäng meddelande">✕</button></div>
+
+<section class="card" id="loginCard">
+  <h2>Logga in som administratör</h2>
+  <p class="steps"><b id="s1">1. Ange din e-postadress</b><span>→</span><span id="s2">2. Ange koden du får</span></p>
   <div id="emailLogin" hidden>
     <div class="row" id="step1">
-      <input id="email" type="email" autocomplete="email" placeholder="din@adress.se" aria-label="E-postadress" style="flex:1 1 280px">
+      <div class="field"><label for="email">E-postadress</label><input id="email" type="email" autocomplete="email" placeholder="namn@foretag.se"></div>
       <button class="primary" id="sendCode">Skicka kod</button>
     </div>
-    <div class="row" id="step2" hidden style="margin-top:8px">
-      <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6-siffrig kod" aria-label="Kod" maxlength="6" style="width:160px">
+    <div class="row" id="step2" hidden>
+      <div class="field" style="max-width:220px"><label for="code">Kod från e-post</label><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 siffror"></div>
       <button class="primary" id="confirmCode">Logga in</button>
+      <button id="backBtn">Tillbaka</button>
     </div>
-    <p class="note">Bara adresser som är upplagda av administratören (<code>ADMIN_EMAILS</code>) kan logga in. Av säkerhetsskäl får du samma besked oavsett om adressen är upplagd. Koden gäller i 10 minuter och sessionen i 30 minuter.</p>
+    <p class="note">Bara adresser som administratören har lagt upp kan logga in. Du får samma besked oavsett om adressen finns. Koden gäller i 10 minuter och sessionen i 30 minuter.</p>
   </div>
   <div id="tokenLogin" hidden>
     <details><summary>Logga in med token (reservläge)</summary>
       <div class="row" style="margin-top:8px">
-        <input id="tok" type="password" autocomplete="off" placeholder="ADMIN_TOKEN" aria-label="Admin-token" style="flex:1 1 280px">
+        <div class="field"><label for="tok">Admin-token</label><input id="tok" type="password" autocomplete="new-password"></div>
         <button id="login">Logga in med token</button>
       </div>
     </details>
   </div>
-  <p id="msg" role="status"></p>
-</div>
+  <p class="note" id="noAdmin" hidden>Admin är inte aktiverat. Lägg in <code>ADMIN_EMAILS</code> i Render och starta om tjänsten.</p>
+</section>
 
-<div id="who" class="card" hidden><div class="row"><span>Inloggad som <b id="whoName"></b></span><button id="logout">Logga ut</button></div></div>
-
-<div id="panel" hidden>
-  <div class="card">
-    <h2>Historik</h2>
-    <div class="row">
-      <input id="q" type="search" placeholder="Sök på domän, e-post, namn eller IP" aria-label="Sök" style="flex:1 1 280px">
-      <select id="ev" aria-label="Händelse"><option value="">Alla händelser</option><option value="scan">Skanningar</option><option value="verify">Skickade koder</option><option value="admin">Adminåtgärder</option></select>
-      <button id="search">Sök</button>
-      <button id="csv">Ladda ner CSV</button>
-    </div>
-    <p class="note" id="info"></p>
-    <div class="wrap"><table><thead><tr><th>Tid (UTC)</th><th>Händelse</th><th>Domän</th><th>E-post</th><th>Namn</th><th>IP</th><th>Resultat</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div id="app" hidden>
+  <div class="banner" id="memBanner" hidden>Historiken och spärrlistan sparas bara i serverns minne och försvinner vid omstart. Koppla Upstash för permanent lagring (se RENDER.md).</div>
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="history" aria-selected="true">Historik</button>
+    <button role="tab" data-tab="blocks" aria-selected="false">Spärrade domäner <span class="b neu" id="blockCount">0</span></button>
+    <button role="tab" data-tab="adminlog" aria-selected="false">Adminlogg</button>
   </div>
 
-  <div class="card">
-    <h2>Spärra en domän</h2>
-    <div class="row">
-      <input id="dom" type="text" placeholder="example.org" aria-label="Domän att spärra" style="flex:1 1 280px">
-      <button class="primary" id="block">Spärra</button>
+  <section id="tab-history">
+    <div class="card">
+      <h2>Skanningar och koder</h2>
+      <p class="note">Vem som skannat vilken domän, och vilka som begärt koder. Nyaste först.</p>
+      <div class="row" style="margin-top:12px">
+        <div class="field"><label for="q">Sök</label><input id="q" type="search" placeholder="Domän, e-post, namn eller IP"></div>
+        <div class="field" style="max-width:200px"><label for="ev">Visa</label><select id="ev"><option value="">Alla händelser</option><option value="scan">Skanningar</option><option value="verify">Skickade koder</option></select></div>
+        <button class="primary" id="search">Sök</button>
+        <button id="csv">Ladda ner CSV</button>
+      </div>
+      <p class="note" id="info"></p>
+      <div class="scroll"><table><thead><tr><th>Tid</th><th>Händelse</th><th>Domän</th><th>E-post</th><th>Namn</th><th>IP</th><th>Resultat</th></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>Inga poster hittades.</div></div>
     </div>
-    <p class="note">Spärren gäller även underdomäner och börjar gälla direkt. Spärrar du här utan permanent lagring försvinner de vid omstart, så lägg dem även i <code>BLOCKLIST</code> i Render.</p>
-    <p class="note" id="blinfo"></p>
-  </div>
+  </section>
+
+  <section id="tab-blocks" hidden>
+    <div class="card">
+      <h2>Spärrade domäner</h2>
+      <p class="note">Spärrade domäner (och deras underdomäner) kan varken skannas eller få koder skickade. Spärren gäller direkt.</p>
+      <div class="row" style="margin-top:12px">
+        <div class="field"><label for="dom">Domän att spärra</label><input id="dom" type="text" placeholder="example.org"></div>
+        <button class="primary" id="block">Spärra</button>
+      </div>
+      <p class="note" id="blinfo"></p>
+      <div class="scroll"><table><thead><tr><th>Domän</th><th>Källa</th><th>Åtgärd</th></tr></thead><tbody id="brows"></tbody></table><div class="empty" id="bempty" hidden>Inga domäner är spärrade.</div></div>
+    </div>
+  </section>
+
+  <section id="tab-adminlog" hidden>
+    <div class="card">
+      <h2>Adminlogg</h2>
+      <p class="note">Alla adminåtgärder: inloggningar, sökningar, CSV-exporter, spärrar och upphävda spärrar.</p>
+      <div class="scroll"><table><thead><tr><th>Tid</th><th>Administratör</th><th>Åtgärd</th><th>Detalj</th><th>IP</th></tr></thead><tbody id="arows"></tbody></table><div class="empty" id="aempty" hidden>Inga adminåtgärder ännu.</div></div>
+    </div>
+  </section>
 </div>
-</main>
+</div>
+
 <script>
-let TOKEN="",CFG={};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function say(t,err){const m=$("#msg");m.textContent=t;m.className=err?"err":"ok"}
+const KT="cbom-admin-token",KE="cbom-admin-email";
+let TOKEN="",EMAIL="",LOGIN_ID="";
+const ss={get:k=>{try{return sessionStorage.getItem(k)||""}catch(e){return ""}},set:(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}},del:k=>{try{sessionStorage.removeItem(k)}catch(e){}}};
+
+function toast(t,kind){const el=$("#toast");$("#toastText").textContent=t;el.className="toast "+(kind||"");el.hidden=!t;if(t&&kind==="err")el.scrollIntoView({block:"nearest"})}
+$("#toastClose").onclick=()=>toast("");
+function busy(btn,on,label){btn.disabled=on;if(label!==undefined){btn.dataset.l=btn.dataset.l||btn.textContent;btn.textContent=on?label:btn.dataset.l}}
+
 async function call(path,opt={}){
   const h={"Content-Type":"application/json"};if(TOKEN)h["Authorization"]="Bearer "+TOKEN;
   const r=await fetch(path,Object.assign({headers:h},opt));
   if(opt.raw)return r;
   let j={};try{j=await r.json()}catch(e){}
-  if(r.status===401&&TOKEN){logout("Sessionen har gått ut. Logga in igen.")}
+  if(r.status===401&&TOKEN){signOut("Sessionen har gått ut. Logga in igen.");throw new Error("Sessionen har gått ut.")}
   if(!r.ok)throw new Error(j.error||("Fel "+r.status));
   return j;
 }
-function show(on,who){
-  $("#panel").hidden=!on;$("#who").hidden=!on;$("#loginCard").hidden=on;
-  if(on)$("#whoName").textContent=who;
+
+function fmtTime(iso){const d=new Date(iso);if(isNaN(d))return esc(iso);return '<time datetime="'+esc(iso)+'" title="'+esc(iso.replace("T"," ").slice(0,19))+' UTC">'+d.toLocaleString("sv-SE",{dateStyle:"short",timeStyle:"medium"})+'</time>'}
+const EVL={scan:["Skanning","info"],verify:["Kod skickad","neu"],admin:["Admin","warn"]};
+function evBadge(e){const v=EVL[e]||[e,"neu"];return '<span class="b '+v[1]+'">'+esc(v[0])+'</span>'}
+const RESL={ok:["Lyckades","ok"],code_sent:["Kod skickad","neu"],login:["Inloggning","neu"],search:["Sökning","neu"],csv:["CSV-export","neu"],block:["Spärr","warn"],unblock:["Spärr hävd","warn"],blocked:["Spärrad","bad"],cooldown:["Väntetid","warn"],rate_limited:["Gräns nådd","warn"],email_required:["E-post krävs","warn"],lookup_failed:["Uppslag misslyckades","bad"],blocked_ip:["Intern adress","bad"],busy:["Upptagen","warn"]};
+function resBadge(r){const v=RESL[r]||[r,"neu"];return '<span class="b '+v[1]+'">'+esc(v[0])+'</span>'}
+
+function renderHistory(entries){
+  $("#rows").innerHTML=(entries||[]).map(e=>"<tr><td>"+fmtTime(e.time)+"</td><td>"+evBadge(e.event)+"</td><td class=wrapc>"+esc(e.host)+"</td><td class=wrapc>"+esc(e.email)+"</td><td>"+esc(e.name)+'</td><td class="mono">'+esc(e.ip)+"</td><td>"+resBadge(e.result)+"</td></tr>").join("");
+  $("#empty").hidden=!!(entries&&entries.length);
 }
-function logout(m){TOKEN="";show(false);if(m)say(m,true)}
-async function load(){
-  const j=await call("/admin/api/history?q="+encodeURIComponent($("#q").value)+"&event="+encodeURIComponent($("#ev").value));
-  $("#rows").innerHTML=j.entries.map(e=>"<tr><td>"+esc(e.time.replace("T"," ").slice(0,19))+"</td><td>"+esc(e.event)+"</td><td>"+esc(e.host)+"</td><td>"+esc(e.email)+"</td><td>"+esc(e.name)+"</td><td>"+esc(e.ip)+"</td><td>"+esc(e.result)+"</td></tr>").join("");
-  $("#info").textContent=j.entries.length+" poster (nyaste först). Lagringstid: "+j.retention_days+" dagar. "+(j.persistent?"Historiken sparas i en fil och finns kvar efter omstart.":"Historiken finns bara i serverns minne och försvinner vid omstart (ingen HISTORY_FILE satt).")+" Adminåtgärder (inloggning, sökning, CSV, spärrar) loggas under händelsen admin.";
+function renderAdminLog(entries){
+  $("#arows").innerHTML=(entries||[]).map(e=>"<tr><td>"+fmtTime(e.time)+"</td><td>"+esc(e.email)+"</td><td>"+resBadge(e.result)+"</td><td class=wrapc>"+esc(e.host)+'</td><td class="mono">'+esc(e.ip)+"</td></tr>").join("");
+  $("#aempty").hidden=!!(entries&&entries.length);
 }
-async function blocks(opt){
-  const j=await call("/admin/api/block",opt);
-  $("#blinfo").textContent="Spärrade via Render (BLOCKLIST): "+(j.env.join(", ")||"inga")+". Tillagda här: "+(j.added.join(", ")||"inga")+(j.persistent?" (sparas i fil).":" (sparas bara i minnet).");
+const SRC={env:["Render (BLOCKLIST)","neu"],file:["Fil","info"],admin:["Admin","info"]};
+function renderBlocks(items){
+  items=items||[];
+  $("#blockCount").textContent=items.length;
+  $("#brows").innerHTML=items.map(i=>{const s=SRC[i.source]||[i.source,"neu"];
+    return "<tr><td>"+esc(i.domain)+'</td><td><span class="b '+s[1]+'">'+esc(s[0])+"</span></td><td>"+(i.removable?'<button class="danger" data-un="'+esc(i.domain)+'">Häv spärr</button>':'<span class="note">Ändras i Render</span>')+"</td></tr>"}).join("");
+  $("#bempty").hidden=items.length>0;
+  document.querySelectorAll("[data-un]").forEach(b=>b.onclick=()=>unblock(b.dataset.un,b));
 }
-async function enter(who){show(true,who);await load();await blocks()}
-let LOGIN_ID="";
-$("#sendCode").onclick=async()=>{
-  const email=$("#email").value.trim();if(!email){say("Ange din e-postadress.",true);return}
-  $("#sendCode").disabled=true;
-  try{const j=await call("/admin/api/login/start",{method:"POST",body:JSON.stringify({email})});
-    LOGIN_ID=j.id;$("#step2").hidden=false;$("#code").focus();
-    say("Om adressen är upplagd som administratör har vi skickat en kod. Kolla även skräpposten.")
-  }catch(e){say(e.message,true)}finally{$("#sendCode").disabled=false}
+function storageNote(s){
+  $("#memBanner").hidden=(s!=="memory");
+  return s==="upstash"?"Sparas permanent i Upstash.":s==="file"?"Sparas i en fil.":"Sparas bara i minnet.";
+}
+
+async function loadHistory(){
+  const j=await call("/admin/api/history?q="+encodeURIComponent($("#q").value.trim())+"&event="+encodeURIComponent($("#ev").value));
+  renderHistory(j.entries);
+  $("#info").textContent=j.entries.length+" poster · sparas i "+j.retention_days+" dagar · "+storageNote(j.storage);
+}
+async function loadAdminLog(){const j=await call("/admin/api/history?event=admin");renderAdminLog(j.entries)}
+async function loadBlocks(){const j=await call("/admin/api/block");renderBlocks(j.items);$("#blinfo").textContent=storageNote(j.storage)}
+
+async function unblock(d,btn){
+  if(!confirm("Häva spärren för "+d+"?\n\nDomänen kan då skannas igen."))return;
+  busy(btn,true,"Häver…");
+  try{const j=await call("/admin/api/unblock",{method:"POST",body:JSON.stringify({domain:d})});renderBlocks(j.items);toast(d+" är inte längre spärrad.","ok")}
+  catch(e){toast(e.message,"err");busy(btn,false)}
+}
+$("#block").onclick=async()=>{
+  const d=$("#dom").value.trim();if(!d){toast("Ange en domän, till exempel example.org.","err");$("#dom").focus();return}
+  busy($("#block"),true,"Spärrar…");
+  try{const j=await call("/admin/api/block",{method:"POST",body:JSON.stringify({domain:d})});renderBlocks(j.items);$("#dom").value="";toast(d+" är nu spärrad.","ok")}
+  catch(e){toast(e.message,"err")}finally{busy($("#block"),false)}
 };
+$("#dom").addEventListener("keydown",e=>{if(e.key==="Enter")$("#block").click()});
+
+$("#search").onclick=()=>{busy($("#search"),true);loadHistory().catch(e=>toast(e.message,"err")).finally(()=>busy($("#search"),false))};
+$("#q").addEventListener("keydown",e=>{if(e.key==="Enter")$("#search").click()});
+$("#ev").onchange=()=>$("#search").click();
+$("#csv").onclick=async()=>{
+  busy($("#csv"),true,"Hämtar…");
+  try{
+    const r=await call("/admin/api/history?format=csv&q="+encodeURIComponent($("#q").value.trim())+"&event="+encodeURIComponent($("#ev").value),{raw:true});
+    if(!r.ok)throw new Error("Fel "+r.status);
+    const a=document.createElement("a");a.href=URL.createObjectURL(await r.blob());a.download="scanhistorik.csv";a.click();
+    toast("CSV-filen laddades ner.","ok");
+  }catch(e){toast(e.message,"err")}finally{busy($("#csv"),false)}
+};
+
+function showTab(t){
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t?"true":"false"));
+  for(const k of ["history","blocks","adminlog"])$("#tab-"+k).hidden=(k!==t);
+  if(t==="adminlog")loadAdminLog().catch(e=>toast(e.message,"err"));
+}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+
+function signedIn(){
+  $("#loginCard").hidden=true;$("#app").hidden=false;
+  $("#userChip").hidden=false;$("#userChip").textContent=EMAIL;$("#openScanner").hidden=false;$("#logout").hidden=false;
+}
+function signOut(msg){
+  TOKEN="";EMAIL="";LOGIN_ID="";ss.del(KT);ss.del(KE);
+  for(const id of ["#tok","#code","#email","#q","#dom"])$(id).value="";
+  $("#step2").hidden=true;$("#step1").hidden=false;$("#s1").style.fontWeight="700";$("#s2").style.fontWeight="400";
+  $("#loginCard").hidden=false;$("#app").hidden=true;
+  $("#userChip").hidden=true;$("#openScanner").hidden=true;$("#logout").hidden=true;
+  toast(msg||"","");
+}
+async function enter(token,email){
+  TOKEN=token;EMAIL=email;
+  await Promise.all([loadHistory(),loadBlocks()]);
+  ss.set(KT,token);ss.set(KE,email);signedIn();showTab("history");
+}
+$("#logout").onclick=()=>signOut("Du är utloggad.");
+$("#openScanner").onclick=()=>{location.href="/"};
+
+$("#sendCode").onclick=async()=>{
+  const email=$("#email").value.trim();if(!email){toast("Ange din e-postadress.","err");$("#email").focus();return}
+  busy($("#sendCode"),true,"Skickar…");
+  try{const j=await call("/admin/api/login/start",{method:"POST",body:JSON.stringify({email})});
+    LOGIN_ID=j.id;$("#step1").hidden=true;$("#step2").hidden=false;$("#s1").style.fontWeight="400";$("#s2").style.fontWeight="700";$("#code").focus();
+    toast("Om adressen är upplagd som administratör har vi skickat en kod. Kolla även skräpposten.","")
+  }catch(e){toast(e.message,"err")}finally{busy($("#sendCode"),false)}
+};
+$("#backBtn").onclick=()=>{$("#step2").hidden=true;$("#step1").hidden=false;$("#code").value="";$("#email").focus()};
 $("#confirmCode").onclick=async()=>{
-  const code=$("#code").value.trim();if(!/^\d{6}$/.test(code)){say("Ange den 6-siffriga koden.",true);return}
-  $("#confirmCode").disabled=true;
+  const code=$("#code").value.trim();if(!/^\d{6}$/.test(code)){toast("Ange den 6-siffriga koden.","err");$("#code").focus();return}
+  busy($("#confirmCode"),true,"Loggar in…");
   try{const j=await call("/admin/api/login/confirm",{method:"POST",body:JSON.stringify({id:LOGIN_ID,code})});
-    TOKEN=j.token;$("#code").value="";say("");await enter(j.email)
-  }catch(e){say(e.message,true)}finally{$("#confirmCode").disabled=false}
+    toast("");await enter(j.token,j.email)
+  }catch(e){toast(e.message,"err");TOKEN=""}finally{busy($("#confirmCode"),false);$("#code").value=""}
 };
 $("#code").addEventListener("keydown",e=>{if(e.key==="Enter")$("#confirmCode").click()});
 $("#email").addEventListener("keydown",e=>{if(e.key==="Enter")$("#sendCode").click()});
 $("#login").onclick=async()=>{
-  TOKEN=$("#tok").value.trim();
-  try{await enter("token (reservläge)");say("")}catch(e){TOKEN="";show(false);say(e.message,true)}
+  const t=$("#tok").value.trim();$("#tok").value="";
+  if(!t){toast("Ange token.","err");return}
+  busy($("#login"),true,"Loggar in…");
+  try{await enter(t,"token (reservläge)");toast("")}catch(e){TOKEN="";toast(e.message,"err")}finally{busy($("#login"),false)}
 };
-$("#logout").onclick=()=>logout("Du är utloggad.");
-$("#search").onclick=()=>load().catch(e=>say(e.message,true));
-$("#q").addEventListener("keydown",e=>{if(e.key==="Enter")$("#search").click()});
-$("#block").onclick=async()=>{
-  const d=$("#dom").value.trim();if(!d)return;
-  try{await blocks({method:"POST",body:JSON.stringify({domain:d})});$("#dom").value="";await load();say("Domänen är spärrad.")}catch(e){say(e.message,true)}
-};
-$("#csv").onclick=async()=>{
+$("#tok").addEventListener("keydown",e=>{if(e.key==="Enter")$("#login").click()});
+
+(async function init(){
   try{
-    const r=await call("/admin/api/history?format=csv&q="+encodeURIComponent($("#q").value)+"&event="+encodeURIComponent($("#ev").value),{raw:true});
-    if(!r.ok)throw new Error("Fel "+r.status);
-    const b=await r.blob(),a=document.createElement("a");
-    a.href=URL.createObjectURL(b);a.download="scanhistorik.csv";a.click();
-  }catch(e){say(e.message,true)}
-};
-fetch("/admin/api/config").then(r=>r.ok?r.json():null).then(c=>{
-  CFG=c||{};
-  if(!c){say("Admin är inte aktiverat på servern. Sätt ADMIN_EMAILS (eller ADMIN_TOKEN) i Render.",true);return}
-  $("#emailLogin").hidden=!c.email_login;$("#tokenLogin").hidden=!c.token_login;
-}).catch(()=>say("Kunde inte nå servern.",true));
+    const r=await fetch("/admin/api/config");if(!r.ok)throw 0;const c=await r.json();
+    $("#emailLogin").hidden=!c.email_login;$("#tokenLogin").hidden=!c.token_login;
+    $("#noAdmin").hidden=!!(c.email_login||c.token_login);
+  }catch(e){$("#noAdmin").hidden=false}
+  const t=ss.get(KT),m=ss.get(KE);
+  if(t){try{await enter(t,m||"admin")}catch(e){signOut("")}}
+})();
 </script>
 </body>
 </html>
