@@ -23,6 +23,7 @@ import (
 	"crypto/x509"
 	"embed"
 	"encoding/base64"
+	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -73,6 +74,11 @@ type config struct {
 	mailFromName  string
 	mailDailyCap  int
 	logIdentity   bool
+	logIPPlain    bool
+	historyFile   string
+	retentionDays int
+	adminToken    string
+	adminEmails   []string
 }
 
 func env(key, def string) string {
@@ -118,6 +124,11 @@ func loadConfig() config {
 		mailFromName:  env("MAIL_FROM_NAME", "CBOM-analys"),
 		mailDailyCap:  envInt("MAIL_DAILY_CAP", 200),
 		logIdentity:   env("LOG_IDENTITY", "true") == "true",
+		logIPPlain:    env("LOG_IP", "hash") == "plain",
+		historyFile:   os.Getenv("HISTORY_FILE"),
+		retentionDays: envInt("RETENTION_DAYS", 30),
+		adminToken:    os.Getenv("ADMIN_TOKEN"),
+		adminEmails:   parseList(os.Getenv("ADMIN_EMAILS")),
 	}
 	if c.addr == "" {
 		// Render och liknande plattformar anger porten i PORT.
@@ -132,6 +143,14 @@ func loadConfig() config {
 	}
 	if c.mode != "email" && c.mode != "open" {
 		log.Fatal("MODE måste vara email eller open")
+	}
+	for _, e := range c.adminEmails {
+		if !strings.Contains(e, "@") {
+			log.Fatalf("ADMIN_EMAILS innehåller en ogiltig adress: %q", e)
+		}
+	}
+	if c.adminToken != "" && len(c.adminToken) < 20 {
+		log.Fatal("ADMIN_TOKEN måste vara minst 20 tecken")
 	}
 	if c.emailPolicy != "domain" && c.emailPolicy != "any" {
 		log.Fatal("EMAIL_POLICY måste vara domain eller any")
@@ -234,6 +253,8 @@ type server struct {
 	dayN    int
 	mailDay string
 	mailN   int
+	hist    []histEntry
+	dyn     []string
 }
 
 func (s *server) mac(msg string) string {
@@ -334,6 +355,14 @@ func (s *server) allowScan(ip, hostKey string) (bool, string) {
 }
 
 func (s *server) blocked(host string) bool {
+	s.mu.Lock()
+	dyn := append([]string(nil), s.dyn...)
+	s.mu.Unlock()
+	for _, e := range dyn {
+		if host == e || strings.HasSuffix(host, "."+e) {
+			return true
+		}
+	}
 	for _, e := range s.cfg.blocklist {
 		if host == e || strings.HasSuffix(host, "."+e) {
 			return true
@@ -377,6 +406,7 @@ type pending struct {
 	codeMAC  string
 	exp      time.Time
 	attempts int
+	admin    bool
 }
 
 type session struct {
@@ -564,6 +594,331 @@ func (s *server) checkSession(tok, host string) (session, bool) {
 	return ss, true
 }
 
+// ---------------------------------------------------------------------------
+// Historik och administration
+// ---------------------------------------------------------------------------
+
+type histEntry struct {
+	Time   time.Time `json:"time"`
+	Event  string    `json:"event"`
+	Host   string    `json:"host"`
+	Email  string    `json:"email,omitempty"`
+	Name   string    `json:"name,omitempty"`
+	IP     string    `json:"ip"`
+	Result string    `json:"result"`
+}
+
+// pruneLocked tar bort poster som är äldre än lagringstiden. Anropas med s.mu låst.
+func (s *server) pruneLocked() {
+	cut := time.Now().AddDate(0, 0, -s.cfg.retentionDays)
+	i := 0
+	for i < len(s.hist) && s.hist[i].Time.Before(cut) {
+		i++
+	}
+	s.hist = s.hist[i:]
+	if len(s.hist) > 100000 {
+		s.hist = s.hist[len(s.hist)-100000:]
+	}
+}
+
+func (s *server) record(e histEntry) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.hist = append(s.hist, e)
+	s.pruneLocked()
+	if s.cfg.historyFile == "" {
+		return
+	}
+	f, err := os.OpenFile(s.cfg.historyFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		log.Printf("kunde inte skriva historik: %v", err)
+		return
+	}
+	defer f.Close()
+	if b, err := json.Marshal(e); err == nil {
+		_, _ = f.Write(append(b, '\n'))
+	}
+}
+
+func (s *server) loadHistory() {
+	if s.cfg.historyFile == "" {
+		return
+	}
+	data, err := os.ReadFile(s.cfg.historyFile)
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		var e histEntry
+		if json.Unmarshal([]byte(line), &e) == nil {
+			s.hist = append(s.hist, e)
+		}
+	}
+	s.rewriteHistory()
+}
+
+// rewriteHistory rensar gamla poster ur minnet och skriver om filen utan dem.
+func (s *server) rewriteHistory() {
+	s.mu.Lock()
+	s.pruneLocked()
+	entries := append([]histEntry(nil), s.hist...)
+	s.mu.Unlock()
+	if s.cfg.historyFile == "" {
+		return
+	}
+	var buf bytes.Buffer
+	for _, e := range entries {
+		if b, err := json.Marshal(e); err == nil {
+			buf.Write(b)
+			buf.WriteByte('\n')
+		}
+	}
+	tmp := s.cfg.historyFile + ".tmp"
+	if err := os.WriteFile(tmp, buf.Bytes(), 0o600); err == nil {
+		_ = os.Rename(tmp, s.cfg.historyFile)
+	}
+}
+
+func (s *server) cooldownLeft(hostKey string) time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if last, ok := s.hosts[hostKey]; ok {
+		if d := s.cfg.hostCooldown - time.Since(last); d > 0 {
+			return d
+		}
+	}
+	return 0
+}
+
+func (s *server) isAdminEmail(email string) bool {
+	for _, a := range s.cfg.adminEmails {
+		if a == email {
+			return true
+		}
+	}
+	return false
+}
+
+// adminOK godkänner antingen den äldre ADMIN_TOKEN eller en inloggningssession för en adress i ADMIN_EMAILS.
+// Returnerar vem som är inloggad ("token" eller e-postadressen).
+func (s *server) adminOK(w http.ResponseWriter, r *http.Request) (string, bool) {
+	if !s.allowN("admin:"+s.hashIP(s.clientIP(r)), 120, time.Hour) {
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många försök.")
+		return "", false
+	}
+	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if got != "" {
+		if s.cfg.adminToken != "" && hmac.Equal([]byte(s.mac("admin:"+got)), []byte(s.mac("admin:"+s.cfg.adminToken))) {
+			return "token", true
+		}
+		if ss, ok := s.checkSession(got, "admin"); ok && s.isAdminEmail(ss.Email) {
+			return ss.Email, true
+		}
+	}
+	writeErr(w, http.StatusUnauthorized, "unauthorized", "Inte inloggad, eller sessionen har gått ut.")
+	return "", false
+}
+
+func (s *server) ipLabel(r *http.Request) string {
+	ip := s.clientIP(r)
+	if s.cfg.logIPPlain {
+		return ip
+	}
+	return s.hashIP(ip)
+}
+
+// adminEntry bygger en loggpost för en adminåtgärd.
+func (s *server) adminEntry(r *http.Request, who, detail, action string) histEntry {
+	return histEntry{Time: time.Now().UTC(), Event: "admin", Host: detail, Email: who, IP: s.ipLabel(r), Result: action}
+}
+
+func (s *server) handleAdminConfig(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, obj{"email_login": len(s.cfg.adminEmails) > 0, "token_login": s.cfg.adminToken != ""})
+}
+
+// handleAdminLoginStart svarar alltid likadant, så att ingen kan ta reda på vilka adresser som är administratörer.
+func (s *server) handleAdminLoginStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method", "Använd POST.")
+		return
+	}
+	if !sameOrigin(r) {
+		writeErr(w, http.StatusForbidden, "origin", "Otillåtet ursprung.")
+		return
+	}
+	if !s.allowN("adminstart:"+s.hashIP(s.clientIP(r)), 6, time.Hour) {
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många försök. Försök igen senare.")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 512)
+	var body struct {
+		Email string `json:"email"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(body.Email))
+	id := newID()
+	if s.isAdminEmail(email) && s.allowN("adminmail:"+s.mac("email:"+email)[:16], 4, time.Hour) && s.allowMailToday() {
+		code := newCode()
+		ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+		defer cancel()
+		text := fmt.Sprintf("Din inloggningskod för CBOM-analys admin är: %s\n\nKoden gäller i 10 minuter. Har du inte försökt logga in kan du bortse från det här meddelandet.\n", code)
+		if err := s.mail.send(ctx, email, "Inloggningskod för CBOM-analys admin", text); err != nil {
+			log.Printf("kunde inte skicka admin-kod: %v", err)
+			s.refund()
+		} else {
+			s.mu.Lock()
+			s.pend[id] = &pending{email: email, admin: true, codeMAC: s.mac("code:" + id + ":" + code), exp: time.Now().Add(10 * time.Minute)}
+			s.mu.Unlock()
+		}
+	}
+	writeJSON(w, http.StatusOK, obj{"id": id})
+}
+
+func (s *server) handleAdminLoginConfirm(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method", "Använd POST.")
+		return
+	}
+	if !sameOrigin(r) {
+		writeErr(w, http.StatusForbidden, "origin", "Otillåtet ursprung.")
+		return
+	}
+	if !s.allowN("adminconfirm:"+s.hashIP(s.clientIP(r)), 30, time.Hour) {
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många försök. Försök igen senare.")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 512)
+	var body struct {
+		ID   string `json:"id"`
+		Code string `json:"code"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
+		return
+	}
+	s.mu.Lock()
+	p, ok := s.pend[body.ID]
+	if ok && (!p.admin || time.Now().After(p.exp)) {
+		ok = false
+	}
+	if !ok {
+		s.mu.Unlock()
+		writeErr(w, http.StatusBadRequest, "wrong_code", "Fel kod, eller så har koden gått ut.")
+		return
+	}
+	p.attempts++
+	if p.attempts > 5 {
+		delete(s.pend, body.ID)
+		s.mu.Unlock()
+		writeErr(w, http.StatusTooManyRequests, "too_many_attempts", "För många felaktiga försök. Begär en ny kod.")
+		return
+	}
+	good := hmac.Equal([]byte(s.mac("code:"+body.ID+":"+strings.TrimSpace(body.Code))), []byte(p.codeMAC))
+	email := p.email
+	if good {
+		delete(s.pend, body.ID)
+	}
+	s.mu.Unlock()
+	if !good || !s.isAdminEmail(email) {
+		writeErr(w, http.StatusBadRequest, "wrong_code", "Fel kod, eller så har koden gått ut.")
+		return
+	}
+	s.record(s.adminEntry(r, email, "", "login"))
+	tok := s.signSession(session{Host: "admin", Email: email, Exp: time.Now().Add(30 * time.Minute).Unix()})
+	writeJSON(w, http.StatusOK, obj{"token": tok, "email": email, "expires_in": 1800})
+}
+
+// csvSafe förhindrar att kalkylprogram tolkar fält som formler.
+func csvSafe(v string) string {
+	if v != "" && strings.ContainsAny(v[:1], "=+-@\t\r") {
+		return "'" + v
+	}
+	return v
+}
+
+func (s *server) handleAdminHistory(w http.ResponseWriter, r *http.Request) {
+	who, ok := s.adminOK(w, r)
+	if !ok {
+		return
+	}
+	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
+	ev := r.URL.Query().Get("event")
+	if r.URL.Query().Get("format") == "csv" {
+		s.record(s.adminEntry(r, who, q, "csv"))
+	} else if q != "" {
+		s.record(s.adminEntry(r, who, q, "search"))
+	}
+	s.mu.Lock()
+	var out []histEntry
+	for i := len(s.hist) - 1; i >= 0; i-- {
+		e := s.hist[i]
+		if ev != "" && e.Event != ev {
+			continue
+		}
+		if q == "" || strings.Contains(strings.ToLower(e.Host+" "+e.Email+" "+e.Name+" "+e.IP+" "+e.Event+" "+e.Result), q) {
+			out = append(out, e)
+		}
+	}
+	s.mu.Unlock()
+	if r.URL.Query().Get("format") == "csv" {
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="scanhistorik.csv"`)
+		cw := csv.NewWriter(w)
+		_ = cw.Write([]string{"tid", "handelse", "varddnamn", "e-post", "namn", "ip", "resultat"})
+		for _, e := range out {
+			_ = cw.Write([]string{e.Time.UTC().Format(time.RFC3339), e.Event, csvSafe(e.Host), csvSafe(e.Email), csvSafe(e.Name), e.IP, e.Result})
+		}
+		cw.Flush()
+		return
+	}
+	if len(out) > 1000 {
+		out = out[:1000]
+	}
+	writeJSON(w, http.StatusOK, obj{"entries": out, "retention_days": s.cfg.retentionDays, "persistent": s.cfg.historyFile != ""})
+}
+
+func (s *server) handleAdminBlock(w http.ResponseWriter, r *http.Request) {
+	who, ok := s.adminOK(w, r)
+	if !ok {
+		return
+	}
+	if r.Method == http.MethodPost {
+		r.Body = http.MaxBytesReader(w, r.Body, 512)
+		var body struct {
+			Domain string `json:"domain"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
+			return
+		}
+		d, valid := normalizeHost(body.Domain)
+		if !valid {
+			writeErr(w, http.StatusBadRequest, "invalid_host", "Ogiltig domän.")
+			return
+		}
+		s.mu.Lock()
+		s.dyn = append(s.dyn, d)
+		s.mu.Unlock()
+		s.record(s.adminEntry(r, who, d, "block"))
+		if f := s.cfg.blocklistFile; f != "" {
+			if fh, err := os.OpenFile(f, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+				_, _ = fh.WriteString(d + "\n")
+				fh.Close()
+			}
+		}
+	}
+	s.mu.Lock()
+	added := append([]string(nil), s.dyn...)
+	s.mu.Unlock()
+	writeJSON(w, http.StatusOK, obj{"env": s.cfg.blocklist, "added": added, "persistent": s.cfg.blocklistFile != ""})
+}
+
 func (s *server) handleVerifyStart(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeErr(w, http.StatusMethodNotAllowed, "method", "Använd POST.")
@@ -584,6 +939,7 @@ func (s *server) handleVerifyStart(w http.ResponseWriter, r *http.Request) {
 		Email   string `json:"email"`
 		Host    string `json:"host"`
 		Consent bool   `json:"consent"`
+		Lang    string `json:"lang"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
@@ -616,6 +972,10 @@ func (s *server) handleVerifyStart(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "email_domain", "E-postadressen måste tillhöra webbplatsens domän, till exempel namn@"+host+".")
 		return
 	}
+	if left := s.cooldownLeft(s.mac("host:" + host)[:16]); left > 0 {
+		writeErr(w, http.StatusTooManyRequests, "cooldown", fmt.Sprintf("Webbplatsen skannades nyss. Försök igen om %d minuter.", int(left.Minutes())+1))
+		return
+	}
 	startKey, mailKey := "start:"+ipHash, "mail:"+s.mac("email:"+email)[:16]
 	if !s.allowN(startKey, 5, time.Hour) || !s.allowN(mailKey, 3, time.Hour) {
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många begäranden om kod. Försök igen senare.")
@@ -628,8 +988,13 @@ func (s *server) handleVerifyStart(w http.ResponseWriter, r *http.Request) {
 	id, code := newID(), newCode()
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
+	subject := "Din kod för CBOM-analys"
 	text := fmt.Sprintf("Din kod för att skanna %s med CBOM-analys är: %s\n\nKoden gäller i 15 minuter. Har du inte begärt den kan du bortse från det här meddelandet.\n", host, code)
-	if err := s.mail.send(ctx, email, "Din kod för CBOM-analys", text); err != nil {
+	if body.Lang == "en" {
+		subject = "Your code for CBOM-analys"
+		text = fmt.Sprintf("Your code to scan %s with CBOM-analys is: %s\n\nThe code is valid for 15 minutes. If you did not request it, you can ignore this message.\n", host, code)
+	}
+	if err := s.mail.send(ctx, email, subject, text); err != nil {
 		log.Printf("kunde inte skicka e-post: %v", err)
 		s.refund(startKey, mailKey) // ett misslyckat utskick ska inte räknas mot användarens gräns
 		writeErr(w, http.StatusBadGateway, "mail_failed", "Kunde inte skicka e-post just nu. Försök igen senare.")
@@ -645,7 +1010,16 @@ func (s *server) handleVerifyStart(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.mu.Unlock()
-	log.Printf("ip=%s verify_start result=sent", ipHash)
+	ipShown := ipHash
+	if s.cfg.logIPPlain {
+		ipShown = s.clientIP(r)
+	}
+	log.Printf("ip=%s verify_start result=sent", ipShown)
+	he := histEntry{Time: time.Now().UTC(), Event: "verify", Host: host, IP: ipShown, Result: "code_sent"}
+	if s.cfg.logIdentity {
+		he.Email, he.Name = email, name
+	}
+	s.record(he)
 	writeJSON(w, http.StatusOK, obj{"id": id, "expires_in": 900})
 }
 
@@ -674,6 +1048,9 @@ func (s *server) handleVerifyConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	p, ok := s.pend[body.ID]
+	if ok && p.admin {
+		ok = false
+	}
 	if ok && time.Now().After(p.exp) {
 		delete(s.pend, body.ID)
 		ok = false
@@ -1013,11 +1390,24 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 	ip := s.clientIP(r)
 	ipHash := s.hashIP(ip)
 	who := "-"
+	var sEmail, sName string
+	ipShown := ipHash
+	if s.cfg.logIPPlain {
+		ipShown = ip
+	}
 	logf := func(host, result string) {
-		if !s.cfg.logHosts && host != "-" {
-			host = "(dold)"
+		h := host
+		if !s.cfg.logHosts && h != "-" {
+			h = "(dold)"
 		}
-		log.Printf("ip=%s host=%s who=%q result=%s ms=%d", ipHash, host, who, result, time.Since(start).Milliseconds())
+		log.Printf("ip=%s host=%s who=%q result=%s ms=%d", ipShown, h, who, result, time.Since(start).Milliseconds())
+		if host != "-" && (result == "ok" || sEmail != "") {
+			e := histEntry{Time: time.Now().UTC(), Event: "scan", Host: h, IP: ipShown, Result: result}
+			if s.cfg.logIdentity {
+				e.Email, e.Name = sEmail, sName
+			}
+			s.record(e)
+		}
 	}
 
 	if r.Method != http.MethodPost {
@@ -1055,6 +1445,12 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	hk := s.mac("host:" + host)[:16]
+	if left := s.cooldownLeft(hk); left > 0 {
+		logf(host, "cooldown")
+		writeErr(w, http.StatusTooManyRequests, "cooldown", fmt.Sprintf("Webbplatsen skannades nyss. Försök igen om %d minuter.", int(left.Minutes())+1))
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 75*time.Second)
 	defer cancel()
 
@@ -1065,12 +1461,12 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusForbidden, "email_required", "Bekräfta din e-postadress för att skanna den här webbplatsen.")
 			return
 		}
+		sEmail, sName = ss.Email, ss.Name
 		if s.cfg.logIdentity {
 			who = ss.Email + " / " + ss.Name
 		}
 	}
 
-	hk := s.mac("host:" + host)[:16]
 	if allowed, msg := s.allowScan(ipHash, hk); !allowed {
 		logf(host, "rate_limited")
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", msg)
@@ -1134,6 +1530,15 @@ func main() {
 	case cfg.brevoKey != "" && cfg.mailFrom != "":
 		s.mail = brevoMailer{apiKey: cfg.brevoKey, from: cfg.mailFrom, fromName: cfg.mailFromName}
 	}
+	s.loadHistory()
+	go func() {
+		for range time.Tick(6 * time.Hour) {
+			s.rewriteHistory()
+		}
+	}()
+	if len(cfg.adminEmails) > 0 && s.mail == nil {
+		log.Fatal("ADMIN_EMAILS kräver e-postinställningar (BREVO_API_KEY och MAIL_FROM, eller MAIL_PROVIDER=log för test)")
+	}
 	if cfg.mode == "email" && s.mail == nil {
 		log.Fatal("MODE=email kräver BREVO_API_KEY och MAIL_FROM (eller MAIL_PROVIDER=log för test)")
 	}
@@ -1150,6 +1555,15 @@ func main() {
 	if cfg.mode == "email" {
 		mux.HandleFunc("/api/verify/start", s.handleVerifyStart)
 		mux.HandleFunc("/api/verify/confirm", s.handleVerifyConfirm)
+	}
+	if cfg.adminToken != "" || len(cfg.adminEmails) > 0 {
+		mux.HandleFunc("/admin/api/config", s.handleAdminConfig)
+		mux.HandleFunc("/admin/api/history", s.handleAdminHistory)
+		mux.HandleFunc("/admin/api/block", s.handleAdminBlock)
+	}
+	if len(cfg.adminEmails) > 0 {
+		mux.HandleFunc("/admin/api/login/start", s.handleAdminLoginStart)
+		mux.HandleFunc("/admin/api/login/confirm", s.handleAdminLoginConfirm)
 	}
 	if os.Getenv("ENABLE_WHOAMI") == "true" {
 		// Hjälp vid driftsättning: visar vilken klient-IP servern ser. Stäng av när du verifierat.

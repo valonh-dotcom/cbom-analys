@@ -2,6 +2,10 @@
 
 ## 0.2.0
 
+- Engelska och svenska i webbsidan (språkväxlare), samt engelska versioner av villkor, integritetspolicy och Om skannern.
+- Väntetiden för en webbplats kontrolleras innan e-poststeget, så användaren slipper verifiera i onödan.
+- Fälten för e-post och kod rensas när man skannar en ny domän.
+- Historik över skanningar (tid, domän, e-post, namn, IP), adminsida med sök och CSV, och möjlighet att spärra domäner direkt.
 - Verifiering via e-post: användaren anger namn och e-postadress och bekräftar med en engångskod (Brevo). Standardläget kräver en adress på webbplatsens domän. DNS- och filverifiering är borttagna.
 - Ny publik server (`server/`, Go): skannar TLS utan OpenSSL, ägarverifiering via DNS, skydd mot SSRF, hastighetsgränser, spärrlista och minimal loggning.
 - Skannern listar nu alla cipher suites som servern accepterar för TLS 1.2, och visar vilken nyckelutbytesgrupp som förhandlades.

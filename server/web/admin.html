@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin – CBOM-analys</title>
+<style>
+:root{--bg:#eef2f5;--panel:#fff;--ink:#14212b;--muted:#566874;--line:#d3dce3;--accent:#0b5c8a;--bad:#a8231b;--ok:#1b7a50;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a22;--panel:#172530;--ink:#e6eef3;--muted:#98aab7;--line:#2b3d4a;--accent:#6db8e8;--bad:#ff9e94;--ok:#6fd3a0}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 56px}
+h1{font-size:1.6rem;margin:0 0 12px}h2{font-size:1.1rem;margin:0 0 8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+input,button,select{font:inherit;padding:7px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+button{cursor:pointer;background:var(--panel)}button.primary{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted)}
+.wrap{overflow-x:auto}.note{color:var(--muted);font-size:.9rem}.err{color:var(--bad)}.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<main>
+<h1>Admin – CBOM-analys</h1>
+<div class="card" id="loginCard">
+  <h2>Logga in</h2>
+  <div id="emailLogin" hidden>
+    <div class="row" id="step1">
+      <input id="email" type="email" autocomplete="email" placeholder="din@adress.se" aria-label="E-postadress" style="flex:1 1 280px">
+      <button class="primary" id="sendCode">Skicka kod</button>
+    </div>
+    <div class="row" id="step2" hidden style="margin-top:8px">
+      <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6-siffrig kod" aria-label="Kod" maxlength="6" style="width:160px">
+      <button class="primary" id="confirmCode">Logga in</button>
+    </div>
+    <p class="note">Bara adresser som är upplagda av administratören (<code>ADMIN_EMAILS</code>) kan logga in. Av säkerhetsskäl får du samma besked oavsett om adressen är upplagd. Koden gäller i 10 minuter och sessionen i 30 minuter.</p>
+  </div>
+  <div id="tokenLogin" hidden>
+    <details><summary>Logga in med token (reservläge)</summary>
+      <div class="row" style="margin-top:8px">
+        <input id="tok" type="password" autocomplete="off" placeholder="ADMIN_TOKEN" aria-label="Admin-token" style="flex:1 1 280px">
+        <button id="login">Logga in med token</button>
+      </div>
+    </details>
+  </div>
+  <p id="msg" role="status"></p>
+</div>
+
+<div id="who" class="card" hidden><div class="row"><span>Inloggad som <b id="whoName"></b></span><button id="logout">Logga ut</button></div></div>
+
+<div id="panel" hidden>
+  <div class="card">
+    <h2>Historik</h2>
+    <div class="row">
+      <input id="q" type="search" placeholder="Sök på domän, e-post, namn eller IP" aria-label="Sök" style="flex:1 1 280px">
+      <select id="ev" aria-label="Händelse"><option value="">Alla händelser</option><option value="scan">Skanningar</option><option value="verify">Skickade koder</option><option value="admin">Adminåtgärder</option></select>
+      <button id="search">Sök</button>
+      <button id="csv">Ladda ner CSV</button>
+    </div>
+    <p class="note" id="info"></p>
+    <div class="wrap"><table><thead><tr><th>Tid (UTC)</th><th>Händelse</th><th>Domän</th><th>E-post</th><th>Namn</th><th>IP</th><th>Resultat</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </div>
+
+  <div class="card">
+    <h2>Spärra en domän</h2>
+    <div class="row">
+      <input id="dom" type="text" placeholder="example.org" aria-label="Domän att spärra" style="flex:1 1 280px">
+      <button class="primary" id="block">Spärra</button>
+    </div>
+    <p class="note">Spärren gäller även underdomäner och börjar gälla direkt. Spärrar du här utan permanent lagring försvinner de vid omstart, så lägg dem även i <code>BLOCKLIST</code> i Render.</p>
+    <p class="note" id="blinfo"></p>
+  </div>
+</div>
+</main>
+<script>
+let TOKEN="",CFG={};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function say(t,err){const m=$("#msg");m.textContent=t;m.className=err?"err":"ok"}
+async function call(path,opt={}){
+  const h={"Content-Type":"application/json"};if(TOKEN)h["Authorization"]="Bearer "+TOKEN;
+  const r=await fetch(path,Object.assign({headers:h},opt));
+  if(opt.raw)return r;
+  let j={};try{j=await r.json()}catch(e){}
+  if(r.status===401&&TOKEN){logout("Sessionen har gått ut. Logga in igen.")}
+  if(!r.ok)throw new Error(j.error||("Fel "+r.status));
+  return j;
+}
+function show(on,who){
+  $("#panel").hidden=!on;$("#who").hidden=!on;$("#loginCard").hidden=on;
+  if(on)$("#whoName").textContent=who;
+}
+function logout(m){TOKEN="";show(false);if(m)say(m,true)}
+async function load(){
+  const j=await call("/admin/api/history?q="+encodeURIComponent($("#q").value)+"&event="+encodeURIComponent($("#ev").value));
+  $("#rows").innerHTML=j.entries.map(e=>"<tr><td>"+esc(e.time.replace("T"," ").slice(0,19))+"</td><td>"+esc(e.event)+"</td><td>"+esc(e.host)+"</td><td>"+esc(e.email)+"</td><td>"+esc(e.name)+"</td><td>"+esc(e.ip)+"</td><td>"+esc(e.result)+"</td></tr>").join("");
+  $("#info").textContent=j.entries.length+" poster (nyaste först). Lagringstid: "+j.retention_days+" dagar. "+(j.persistent?"Historiken sparas i en fil och finns kvar efter omstart.":"Historiken finns bara i serverns minne och försvinner vid omstart (ingen HISTORY_FILE satt).")+" Adminåtgärder (inloggning, sökning, CSV, spärrar) loggas under händelsen admin.";
+}
+async function blocks(opt){
+  const j=await call("/admin/api/block",opt);
+  $("#blinfo").textContent="Spärrade via Render (BLOCKLIST): "+(j.env.join(", ")||"inga")+". Tillagda här: "+(j.added.join(", ")||"inga")+(j.persistent?" (sparas i fil).":" (sparas bara i minnet).");
+}
+async function enter(who){show(true,who);await load();await blocks()}
+let LOGIN_ID="";
+$("#sendCode").onclick=async()=>{
+  const email=$("#email").value.trim();if(!email){say("Ange din e-postadress.",true);return}
+  $("#sendCode").disabled=true;
+  try{const j=await call("/admin/api/login/start",{method:"POST",body:JSON.stringify({email})});
+    LOGIN_ID=j.id;$("#step2").hidden=false;$("#code").focus();
+    say("Om adressen är upplagd som administratör har vi skickat en kod. Kolla även skräpposten.")
+  }catch(e){say(e.message,true)}finally{$("#sendCode").disabled=false}
+};
+$("#confirmCode").onclick=async()=>{
+  const code=$("#code").value.trim();if(!/^\d{6}$/.test(code)){say("Ange den 6-siffriga koden.",true);return}
+  $("#confirmCode").disabled=true;
+  try{const j=await call("/admin/api/login/confirm",{method:"POST",body:JSON.stringify({id:LOGIN_ID,code})});
+    TOKEN=j.token;$("#code").value="";say("");await enter(j.email)
+  }catch(e){say(e.message,true)}finally{$("#confirmCode").disabled=false}
+};
+$("#code").addEventListener("keydown",e=>{if(e.key==="Enter")$("#confirmCode").click()});
+$("#email").addEventListener("keydown",e=>{if(e.key==="Enter")$("#sendCode").click()});
+$("#login").onclick=async()=>{
+  TOKEN=$("#tok").value.trim();
+  try{await enter("token (reservläge)");say("")}catch(e){TOKEN="";show(false);say(e.message,true)}
+};
+$("#logout").onclick=()=>logout("Du är utloggad.");
+$("#search").onclick=()=>load().catch(e=>say(e.message,true));
+$("#q").addEventListener("keydown",e=>{if(e.key==="Enter")$("#search").click()});
+$("#block").onclick=async()=>{
+  const d=$("#dom").value.trim();if(!d)return;
+  try{await blocks({method:"POST",body:JSON.stringify({domain:d})});$("#dom").value="";await load();say("Domänen är spärrad.")}catch(e){say(e.message,true)}
+};
+$("#csv").onclick=async()=>{
+  try{
+    const r=await call("/admin/api/history?format=csv&q="+encodeURIComponent($("#q").value)+"&event="+encodeURIComponent($("#ev").value),{raw:true});
+    if(!r.ok)throw new Error("Fel "+r.status);
+    const b=await r.blob(),a=document.createElement("a");
+    a.href=URL.createObjectURL(b);a.download="scanhistorik.csv";a.click();
+  }catch(e){say(e.message,true)}
+};
+fetch("/admin/api/config").then(r=>r.ok?r.json():null).then(c=>{
+  CFG=c||{};
+  if(!c){say("Admin är inte aktiverat på servern. Sätt ADMIN_EMAILS (eller ADMIN_TOKEN) i Render.",true);return}
+  $("#emailLogin").hidden=!c.email_login;$("#tokenLogin").hidden=!c.token_login;
+}).catch(()=>say("Kunde inte nå servern.",true));
+</script>
+</body>
+</html>

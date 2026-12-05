@@ -59,12 +59,15 @@ pre{max-height:320px;overflow:auto;white-space:pre-wrap}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
 button:disabled{opacity:.6;cursor:progress}
 .f a{color:var(--accent)}
+.lang{display:flex;gap:6px;justify-content:flex-end;margin:0 0 8px}
+.lang button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:700}
 .inp{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 .f a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
 <main>
+<div class="lang" role="group" aria-label="Språk / Language"><button type="button" data-lang="sv" aria-pressed="true">Svenska</button><button type="button" data-lang="en" aria-pressed="false">English</button></div>
 <h1>CBOM-analys</h1>
 <p class="lead">Kartlägg kryptografin bakom en webbplats: TLS-versioner, certifikat och beredskap för post-kvantkryptografi (PQC). Du får en tydlig bedömning med rekommendationer och källor, och kan exportera resultatet som CycloneDX 1.6 (CBOM).</p>
 
@@ -78,7 +81,7 @@ button:disabled{opacity:.6;cursor:progress}
   <div id="status" class="status" role="status" aria-live="polite" hidden></div>
   <p class="row" style="margin:8px 0 0"><label><input type="checkbox" id="pqc" checked> Testa även post-kvantkryptografi (PQC) <span class="note">– kräver OpenSSL 3.5 eller senare på din dator</span></label></p>
   <div id="apiBox" hidden>
-    <p style="margin:8px 0 0"><label><input type="checkbox" id="consent"> Jag äger webbplatsen eller har tillstånd att skanna den, och godkänner <a href="/villkor.html" target="_blank" rel="noopener">villkoren</a>.</label></p>
+    <p style="margin:8px 0 0"><label><input type="checkbox" id="consent"> Jag äger webbplatsen eller har tillstånd att skanna den, och godkänner <a href="/villkor.html" data-en="/terms.html" target="_blank" rel="noopener">villkoren</a>.</label></p>
     <div id="mailBox" hidden class="card" style="margin:10px 0 0"><b>Bekräfta med e-post</b>
       <p class="note" id="mailHint"></p>
       <div id="mailStep1" class="row">
@@ -120,6 +123,204 @@ button:disabled{opacity:.6;cursor:progress}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const P=(c,n)=>((c.properties||[]).find(p=>p.name===n)||{}).value;
+/* ---------- Språk / Language ---------- */
+let LANG="sv";
+const EN={
+"Kartlägg kryptografin bakom en webbplats: TLS-versioner, certifikat och beredskap för post-kvantkryptografi (PQC). Du får en tydlig bedömning med rekommendationer och källor, och kan exportera resultatet som CycloneDX 1.6 (CBOM).":"Map the cryptography behind a website: TLS versions, certificates and readiness for post-quantum cryptography (PQC). You get a clear assessment with recommendations and sources, and can export the result as CycloneDX 1.6 (CBOM).",
+"Skanna en webbplats":"Scan a website",
+"Ange ett värdnamn eller en adress. Standardport är 443.":"Enter a host name or an address. The default port is 443.",
+"Skanna":"Scan","Skannar…":"Scanning…",
+"Testa även post-kvantkryptografi (PQC)":"Also test post-quantum cryptography (PQC)",
+"– kräver OpenSSL 3.5 eller senare på din dator":"– requires OpenSSL 3.5 or later on your computer",
+"Jag äger webbplatsen eller har tillstånd att skanna den, och godkänner":"I own the website or have permission to scan it, and accept the",
+"villkoren":"terms",
+"Bekräfta med e-post":"Confirm by email","Skicka kod":"Send code","Verifiera och skanna":"Verify and scan",
+"Kopiera kommando":"Copy command","Kopierat":"Copied","Kopiera":"Copy",
+"Läs in CBOM-filer":"Load CBOM files",
+"Dra och släpp CycloneDX 1.6-filer (.json) här":"Drag and drop CycloneDX 1.6 files (.json) here",
+"eller välj dem från datorn.":"or choose them from your computer.",
+"Fungerar med filer från Scan-Cbom.ps1 och andra CBOM i CycloneDX 1.6. Läs in flera filer för att jämföra endpoints. Filerna lämnar aldrig din webbläsare.":"Works with files from Scan-Cbom.ps1 and other CBOMs in CycloneDX 1.6. Load several files to compare endpoints. The files never leave your browser.",
+"Välj filer":"Choose files","Rensa resultat":"Clear results",
+"CBOM-analys, testversion. Analysen sker lokalt i webbläsaren och inga uppgifter skickas vidare. Bedömningarna är vägledning och inga garantier eller juridiska krav. Skanna endast system du har tillstånd att testa.":"CBOM-analys, test version. The analysis runs locally in the browser and no data is sent on. The assessments are guidance, not guarantees or legal requirements. Only scan systems you have permission to test.",
+"Villkor":"Terms","Integritet":"Privacy","Om skannern":"About the scanner",
+"example.org eller https://example.org:8443":"example.org or https://example.org:8443",
+"Webbplats att skanna":"Website to scan","Ditt namn":"Your name","Din e-postadress":"Your email address",
+"6-siffrig kod":"6-digit code","Kod från e-post":"Code from email","Exporterad data":"Exported data",
+"Språk / Language":"Språk / Language",
+"✓ Säker":"✓ Secure","! Varning":"! Warning","✕ Osäker":"✕ Insecure","i Info":"i Info",
+"Säkra":"Secure","Bör ses över":"Review","Osäkra":"Insecure",
+"Översikt":"Overview","Detalj":"Details","Jämför":"Compare","Export":"Export",
+"Endpoints, svagast först":"Endpoints, weakest first","Betyg":"Score","Certifikat":"Certificate","utgånget":"expired",
+"Kryssa i två eller fler och öppna fliken Jämför. Betyg: 100 minus 30 per osäkert fynd och 10 per varning.":"Tick two or more and open the Compare tab. Score: 100 minus 30 per insecure finding and 10 per warning.",
+"Ladda ner CBOM (CycloneDX 1.6 JSON)":"Download CBOM (CycloneDX 1.6 JSON)",
+"Rekommendation:":"Recommendation:","Referenser:":"References:",
+"Rådata":"Raw data","TLS-versioner":"TLS versions","Utfärdare":"Issuer","Giltigt":"Valid","Nyckel":"Key","Signatur":"Signature",
+"Saknas i skanningen":"Missing from the scan","Ingen":"None","Inga":"None",
+"Algoritmer":"Algorithms","Namn":"Name","Kvantsårbar":"Quantum-vulnerable","Ja":"Yes","Nej":"No",
+"Visa CycloneDX-JSON för denna endpoint":"Show the CycloneDX JSON for this endpoint",
+"Välj minst två endpoints med kryssrutorna i Översikt för att jämföra dem.":"Select at least two endpoints using the checkboxes in Overview to compare them.",
+"Slutsats":"Conclusion","Äldsta TLS":"Oldest TLS","Cipher (nyaste)":"Cipher (newest)","Giltigt till":"Valid until","Osäkra fynd":"Insecure findings",
+"Rader med blå markering skiljer sig mellan endpoints.":"Rows marked in blue differ between endpoints.",
+"Exportera":"Export","Sammanslagen CBOM (JSON)":"Merged CBOM (JSON)","Sammanfattning (JSON)":"Summary (JSON)","Sammanfattning (CSV)":"Summary (CSV)",
+"Texten visas nedan så att du kan kopiera den. Filen försöker också laddas ner, men det kan blockeras när sidan körs inbäddad.":"The text is shown below so you can copy it. The file is also offered for download, but this can be blocked when the page is embedded.",
+"okänd":"unknown",
+/* fynd: titel, förklaring, rekommendation */
+"Ingen TLS-förhandling lyckades":"No TLS negotiation succeeded",
+"Skannern fick ingen lyckad handskakning. Tjänsten kan vara nere, blockerad av brandvägg eller kräva en annan konfiguration.":"The scanner got no successful handshake. The service may be down, blocked by a firewall or require a different configuration.",
+"Kontrollera att tjänsten är igång, att porten är rätt och att brandväggen släpper igenom skannern. Verifiera sedan med openssl s_client eller en annan skanner.":"Check that the service is running, that the port is correct and that the firewall lets the scanner through. Then verify with openssl s_client or another scanner.",
+"Föråldrade TLS-versioner":"Outdated TLS versions",
+"Har kända svagheter och är fasade ut enligt RFC 8996. Stäng av dem.":"They have known weaknesses and are deprecated under RFC 8996. Turn them off.",
+"Ställ in lägsta TLS-version till 1.2 (helst bara 1.2 och 1.3) i webbserver eller lastbalanserare.":"Set the minimum TLS version to 1.2 (preferably only 1.2 and 1.3) in the web server or load balancer.",
+"TLS 1.3 stöds":"TLS 1.3 is supported",
+"Modernaste protokollet, med starkare grundinställningar och krav för hybrid PQC.":"The most modern protocol, with stronger defaults and a requirement for hybrid PQC.",
+"TLS 1.3 saknas":"TLS 1.3 is missing",
+"Utan TLS 1.3 kan hybrid PQC-nyckelutbyte inte användas.":"Without TLS 1.3, hybrid PQC key exchange cannot be used.",
+"Aktivera TLS 1.3 i webbserver eller lastbalanserare. Det krävs också för hybrid PQC-nyckelutbyte.":"Enable TLS 1.3 in the web server or load balancer. It is also required for hybrid PQC key exchange.",
+"Svag cipher suite":"Weak cipher suite",
+"Minst en förhandlad suite använder en algoritm som anses bruten eller för svag.":"At least one negotiated suite uses an algorithm considered broken or too weak.",
+"Ta bort RC4, 3DES, NULL, EXPORT och MD5-baserade suiter. Använd AEAD: TLS 1.3-suiter, eller TLS 1.2 med ECDHE och AES-GCM eller ChaCha20-Poly1305.":"Remove RC4, 3DES, NULL, EXPORT and MD5-based suites. Use AEAD: TLS 1.3 suites, or TLS 1.2 with ECDHE and AES-GCM or ChaCha20-Poly1305.",
+"CBC-baserad cipher suite":"CBC-based cipher suite",
+"CBC-suiter är känsliga för padding-attacker. Föredra AEAD som AES-GCM eller ChaCha20.":"CBC suites are vulnerable to padding attacks. Prefer AEAD such as AES-GCM or ChaCha20.",
+"Sätt AEAD-suiter (AES-GCM, ChaCha20-Poly1305) först och inaktivera CBC om era klienter tillåter det.":"Put AEAD suites (AES-GCM, ChaCha20-Poly1305) first and disable CBC if your clients allow it.",
+"Certifikatet har gått ut":"The certificate has expired",
+"Förnya certifikatet omedelbart och automatisera förnyelsen, till exempel med ACME.":"Renew the certificate immediately and automate renewal, for example with ACME.",
+"Certifikatet går snart ut":"The certificate expires soon",
+"Förnya i god tid och automatisera med ACME. Maximal giltighetstid för publika TLS-certifikat minskar stegvis enligt CA/Browser Forum, så manuell hantering blir allt svårare.":"Renew in good time and automate with ACME. The maximum validity of public TLS certificates is being reduced step by step under the CA/Browser Forum, so manual handling is getting harder.",
+"Certifikatet är giltigt":"The certificate is valid",
+"För kort RSA-nyckel":"RSA key too short",
+"Under 2048 bit anses inte längre säkert.":"Below 2048 bits is no longer considered secure.",
+"Utfärda ett nytt certifikat med RSA-3072 eller ECDSA P-256/P-384.":"Issue a new certificate with RSA-3072 or ECDSA P-256/P-384.",
+"För kort EC-nyckel":"EC key too short",
+"Under 256 bit ger otillräcklig säkerhetsnivå.":"Below 256 bits gives an insufficient security level.",
+"Utfärda ett nytt certifikat med minst ECDSA P-256.":"Issue a new certificate with at least ECDSA P-256.",
+"Nyckelstyrka är godtagbar":"Key strength is acceptable",
+"Uppfyller dagens miniminivå för klassisk kryptografi.":"Meets today’s minimum level for classical cryptography.",
+"Svag signaturalgoritm":"Weak signature algorithm",
+"SHA-1 och MD5 är kollisionsbrutna och accepteras inte av moderna klienter.":"SHA-1 and MD5 are collision-broken and are not accepted by modern clients.",
+"Utfärda ett nytt certifikat signerat med SHA-256 eller starkare.":"Issue a new certificate signed with SHA-256 or stronger.",
+"Kvantsårbar certifikatnyckel":"Quantum-vulnerable certificate key",
+"RSA och ECDSA kan brytas av en framtida kvantdator. Signaturer är mindre brådskande än nyckelutbyte, men planera migrering.":"RSA and ECDSA can be broken by a future quantum computer. Signatures are less urgent than key exchange, but plan the migration.",
+"Inventera var RSA och ECDSA används (CBOM) och planera migrering till ML-DSA när certifikatekosystemet stöder det. Börja med nyckelutbytet.":"Inventory where RSA and ECDSA are used (CBOM) and plan migration to ML-DSA when the certificate ecosystem supports it. Start with the key exchange.",
+"Hybrid PQC stöds":"Hybrid PQC is supported",
+"Trafiken skyddas även mot att spelas in nu och dekrypteras senare.":"Traffic is also protected against being recorded now and decrypted later.",
+"Hybrid PQC saknas":"Hybrid PQC is missing",
+"Trafik kan spelas in idag och dekrypteras när kvantdatorer finns (harvest now, decrypt later).":"Traffic can be recorded today and decrypted when quantum computers exist (harvest now, decrypt later).",
+"Aktivera hybrid X25519MLKEM768 (kräver TLS 1.3 och OpenSSL 3.5 eller senare, eller motsvarande i er proxy). Prioritera tjänster som skyddar data med lång sekretess.":"Enable hybrid X25519MLKEM768 (requires TLS 1.3 and OpenSSL 3.5 or later, or the equivalent in your proxy). Prioritise services that protect data with long confidentiality needs.",
+"PQC är inte testad":"PQC has not been tested",
+"Kör Scan-Cbom.ps1 med -ProbePqc (kräver OpenSSL 3.5 eller senare) för att få en bedömning.":"Run Scan-Cbom.ps1 with -ProbePqc (requires OpenSSL 3.5 or later) to get an assessment.",
+"Skanna igen med PQC-testet påslaget (kräver OpenSSL 3.5 eller senare).":"Scan again with the PQC test switched on (requires OpenSSL 3.5 or later).",
+/* meddelanden */
+"Ange ett värdnamn, till exempel example.org.":"Enter a host name, for example example.org.",
+"Ange ett värdnamn, till exempel example.org eller example.org:8443.":"Enter a host name, for example example.org or example.org:8443.",
+"Den publika tjänsten skannar bara port 443.":"The public service only scans port 443.",
+"Bekräfta att du äger webbplatsen eller har tillstånd att skanna den.":"Confirm that you own the website or have permission to scan it.",
+"Fyll i namn och e-postadress.":"Enter your name and email address.",
+"Skickar kod …":"Sending code …","Verifierar koden …":"Verifying the code …",
+"Ange den 6-siffriga koden.":"Enter the 6-digit code.",
+"Kör kommandot i PowerShell och läs sedan in cbom.json nedan.":"Run the command in PowerShell and then load cbom.json below.",
+"Skanningen körs lokalt på din dator. Skanna bara webbplatser du äger eller har tillstånd att testa.":"The scan runs locally on your computer. Only scan websites you own or have permission to test.",
+"En webbläsare kan inte själv göra TLS-handskakningar, så skanningen sker lokalt. Hämta CbomApp-paketet från projektets Releases-sida, dubbelklicka på CbomApp.cmd och använd sidan som öppnas på http://localhost:8787. Alternativt kör du kommandot som visas här och läser in cbom.json nedan. Skanna bara webbplatser du äger eller har tillstånd att testa.":"A browser cannot make TLS handshakes itself, so the scan runs locally. Get the CbomApp package from the project’s Releases page, double-click CbomApp.cmd and use the page that opens at http://localhost:8787. Alternatively run the command shown here and load cbom.json below. Only scan websites you own or have permission to test.",
+"Skanningen körs på vår server. Innan en skanning bekräftar du ditt namn och din e-postadress med en engångskod. Port 443 skannas.":"The scan runs on our server. Before a scan you confirm your name and email address with a one-time code. Port 443 is scanned.",
+"Skanningen körs på vår server. Skanna bara webbplatser du äger eller har tillstånd att testa. Port 443 skannas.":"The scan runs on our server. Only scan websites you own or have permission to test. Port 443 is scanned.",
+"bomFormat är inte CycloneDX":"bomFormat is not CycloneDX",
+/* serverns svar */
+"För många anrop. Försök igen senare.":"Too many requests. Please try again later.",
+"Använd POST.":"Use POST.","Otillåtet ursprung.":"Origin not allowed.","Ogiltig begäran.":"Invalid request.",
+"Du behöver bekräfta att du äger webbplatsen eller har tillstånd att skanna den.":"You need to confirm that you own the website or have permission to scan it.",
+"Ange ett publikt värdnamn, till exempel example.org. IP-adresser och interna namn tillåts inte.":"Enter a public host name, for example example.org. IP addresses and internal names are not allowed.",
+"Ange ett publikt värdnamn, till exempel example.org.":"Enter a public host name, for example example.org.",
+"Ange ditt namn med bokstäver (2–100 tecken).":"Enter your name using letters (2–100 characters).",
+"Ange en giltig e-postadress.":"Enter a valid email address.",
+"Ägaren till webbplatsen har begärt att den inte ska skannas av tjänsten.":"The website’s owner has asked that it not be scanned by the service.",
+"För många begäranden om kod. Försök igen senare.":"Too many code requests. Please try again later.",
+"Tjänsten kan inte skicka fler koder idag. Försök igen i morgon.":"The service cannot send more codes today. Please try again tomorrow.",
+"Kunde inte skicka e-post just nu. Försök igen senare.":"Could not send email right now. Please try again later.",
+"Koden har gått ut eller finns inte. Begär en ny kod.":"The code has expired or does not exist. Request a new code.",
+"För många felaktiga försök. Begär en ny kod.":"Too many wrong attempts. Request a new code.",
+"Fel kod. Försök igen.":"Wrong code. Please try again.",
+"Bekräfta din e-postadress för att skanna den här webbplatsen.":"Confirm your email address to scan this website.",
+"För många skanningar från din adress. Försök igen om en stund.":"Too many scans from your address. Please try again shortly.",
+"Tjänsten har nått dagens gräns. Försök igen i morgon.":"The service has reached today’s limit. Please try again tomorrow.",
+"Tjänsten är upptagen. Försök igen om en liten stund.":"The service is busy. Please try again in a moment.",
+"Värdnamnet kunde inte slås upp.":"The host name could not be resolved.",
+"Värdnamnet pekar på en adress som inte är publik och kan inte skannas.":"The host name points to an address that is not public and cannot be scanned."
+};
+const trLcFirst=v=>v.charAt(0).toLowerCase()+v.slice(1);
+const ENLC={};for(const k in EN)ENLC[k.toLowerCase()]=trLcFirst(EN[k]);
+const LBLEN={"✓ Säker":"✓ Secure","! Varning":"! Warning","✕ Osäker":"✕ Insecure","i Info":"i Info"};
+function trList(x){return (x||"").split(", ").map(it=>{const m=/^(.*?)( \([^()]*\))?$/.exec(it);const b=ENLC[m[1]];return b!==undefined?b+(m[2]||""):it}).join(", ")}
+const ENX=[
+ [/^(✓ Säker|! Varning|✕ Osäker|i Info): ([\s\S]*)$/,m=>LBLEN[m[1]]+": "+trCore(m[2])],
+ [/^Utgick för (\d+) dagar sedan\. Klienter varnar eller nekar anslutning\.$/,"Expired $1 days ago. Clients warn or refuse the connection."],
+ [/^Giltigt i (\d+) dagar till\. Förnya i god tid, helst med automatisk förnyelse\.$/,"Valid for $1 more days. Renew in good time, preferably with automatic renewal."],
+ [/^Går ut om (\d+) dagar \((.*)\)\.$/,"Expires in $1 days ($2)."],
+ [/^går ut om (\d+) d$/,"expires in $1 d"],
+ [/^Fil: ([\s\S]*)\. Betyg (\d+)\/100\. Referenserna är vägledning och inga juridiska krav\.$/,"File: $1. Score $2/100. The references are guidance, not legal requirements."],
+ [/^(\d{4}-\d{2}-\d{2}) till (\d{4}-\d{2}-\d{2})$/,"$1 to $2"],
+ [/^Välj (.*) för jämförelse$/,"Select $1 for comparison"],
+ [/^har starkast position \(betyg (\d+)\)(?:: (.*))?\.$/,m=>"has the strongest position (score "+m[1]+")"+(m[2]?": "+trList(m[2]):"")+"."],
+ [/^har svagast \(betyg (\d+)\)(?:: (.*))?\.$/,m=>"is the weakest (score "+m[1]+")"+(m[2]?": "+trList(m[2]):"")+"."],
+ [/^Skannar (.*) … det tar vanligtvis 20–40 sekunder\. Lämna inte sidan\.$/,"Scanning $1 … this usually takes 20–40 seconds. Please stay on the page."],
+ [/^Skannar (.*) …$/,"Scanning $1 …"],
+ [/^Bekräfta din e-postadress för att skanna (.+)\.$/,"Confirm your email address to scan $1."],
+ [/^Vi har skickat en kod till (.*)\. Den gäller i 15 minuter\. Kolla även skräpposten\.$/,"We have sent a code to $1. It is valid for 15 minutes. Also check your spam folder."],
+ [/^Kunde inte skicka koden: (.*)$/,"Could not send the code: $1"],
+ [/^Verifieringen misslyckades: (.*)$/,"Verification failed: $1"],
+ [/^Skanningen misslyckades: (.*)$/,"The scan failed: $1"],
+ [/^✓ (.*) är skannad \((.*)\)\. Resultatet visas nedan\.$/,"✓ $1 has been scanned ($2). The results are shown below."],
+ [/^E-postadressen måste tillhöra webbplatsens domän, till exempel namn@(.*)\.$/,"The email address must belong to the website’s domain, for example name@$1."],
+ [/^Webbplatsen skannades nyss\. Försök igen om (\d+) minuter\.$/,"The website was scanned recently. Try again in $1 minutes."],
+ [/^namn@(.+)$/,"name@$1"],
+ [/^Fel (\d+)$/,"Error $1"],
+ [/^(Använd en e-postadress på webbplatsens domän, till exempel namn@(\S+)\. )?Vi skickar en engångskod till adressen\. Ditt namn och din adress sparas i vår logg så att vi kan svara om webbplatsens ägare frågar vem som skannat\.$/,m=>(m[2]?"Use an email address on the website’s domain, for example name@"+m[2]+". ":"")+"We will send a one-time code to the address. Your name and address are stored in our log so that we can answer if the website’s owner asks who scanned it."],
+ [/^([^;]+(?:; [^;]+)+)$/,m=>m[1].split("; ").map(trCore).join("; ")],
+ [/^(.+?) (\([^()]*\))$/,m=>EN[m[1]]!==undefined?EN[m[1]]+" "+m[2]:undefined]
+];
+const ENS=[[/hittade inga värdposter \(application med cbom-scan:tls-versions\)/g,"found no host entries (application with cbom-scan:tls-versions)"],[/: kunde inte läsas, /g,": could not be read, "],[/väntade 1\.6/g,"expected 1.6"]];
+function trCore(c){
+  if(EN[c]!==undefined)return EN[c];
+  for(const [re,f] of ENX){const mm=re.exec(c);if(mm){const r=typeof f==="function"?f(mm):c.replace(re,f);if(r!==undefined)return r}}
+  let o=c;for(const [re,r] of ENS)o=o.replace(re,r);
+  return o;
+}
+function tr(s){
+  if(LANG!=="en"||!s)return s;
+  const m=/^(\s*)([\s\S]*?)(\s*)$/.exec(s);
+  return m[2]?m[1]+trCore(m[2])+m[3]:s;
+}
+const ORIG=new WeakMap();
+function trNode(root){
+  if(!root)return;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentNode;return p&&/^(PRE|TEXTAREA|SCRIPT|STYLE)$/.test(p.nodeName)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}});
+  const nodes=[];while(w.nextNode())nodes.push(w.currentNode);
+  for(const n of nodes){
+    if(!ORIG.has(n)){if(!n.nodeValue.trim())continue;ORIG.set(n,n.nodeValue)}
+    const o=ORIG.get(n);n.nodeValue=LANG==="en"?tr(o):o;
+  }
+  root.querySelectorAll("[placeholder],[aria-label]").forEach(el=>{
+    for(const a of ["placeholder","aria-label"]){
+      if(!el.hasAttribute(a))continue;
+      const k=a==="placeholder"?"svplaceholder":"svarialabel";
+      if(el.dataset[k]===undefined)el.dataset[k]=el.getAttribute(a);
+      el.setAttribute(a,LANG==="en"?tr(el.dataset[k]):el.dataset[k]);
+    }
+  });
+}
+function fixLinks(){
+  document.querySelectorAll("a[data-en]").forEach(a=>{
+    if(a.dataset.sv===undefined)a.dataset.sv=a.getAttribute("href");
+    a.setAttribute("href",LANG==="en"?a.dataset.en:a.dataset.sv);
+  });
+}
+function setLang(l){
+  LANG=l;try{localStorage.setItem("cbom-lang",l)}catch(e){}
+  document.documentElement.lang=l;
+  document.querySelectorAll("[data-lang]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lang===l?"true":"false"));
+  fixLinks();trNode(document.body);
+  smsg("");msg("");
+  if(eps.length)render();
+}
+
 const LBL={ok:"✓ Säker",warn:"! Varning",bad:"✕ Osäker",info:"i Info"};
 const badge=l=>`<span class="b ${l}">${LBL[l]}</span>`;
 let boms=[],eps=[],sel=new Set(),cur=null,tab="over",out="";
@@ -222,7 +423,7 @@ function show(el,t,kind){
   if(!t){el.hidden=true;el.innerHTML="";return}
   const k=kind===true?"err":(kind||"info");
   const ic=k==="busy"?'<span class="spin" aria-hidden="true"></span>':'<span aria-hidden="true">'+({ok:"✓",err:"✕",info:"i"}[k]||"i")+'</span>';
-  el.className="status "+k;el.hidden=false;el.innerHTML=ic+'<span class="stxt">'+esc(t)+'</span>';
+  el.className="status "+k;el.hidden=false;el.innerHTML=ic+'<span class="stxt">'+esc(tr(t))+'</span>';
   if(k==="err"||k==="ok"){try{el.scrollIntoView({block:"nearest",behavior:"smooth"})}catch(e){}}
 }
 function msg(t,err){show($("#msg"),t,err)}
@@ -266,11 +467,15 @@ try{fetch("/api/config").then(r=>r.ok?r.json():null).then(j=>{
   if(!j||!j.mode)return;API=j;
   $("#pqc").closest("p").hidden=true;$("#apiBox").hidden=false;
   $("#scanNote").textContent=j.mode==="email"?"Skanningen körs på vår server. Innan en skanning bekräftar du ditt namn och din e-postadress med en engångskod. Port 443 skannas.":"Skanningen körs på vår server. Skanna bara webbplatser du äger eller har tillstånd att testa. Port 443 skannas.";
-  document.querySelector("footer").insertAdjacentHTML("beforeend",' <a href="/villkor.html">Villkor</a> · <a href="/integritet.html">Integritet</a> · <a href="/om-skannern.html">Om skannern</a>');
+  document.querySelector("footer").insertAdjacentHTML("beforeend",' <a href="/villkor.html" data-en="/terms.html">Villkor</a> · <a href="/integritet.html" data-en="/privacy.html">Integritet</a> · <a href="/om-skannern.html" data-en="/about-scanner.html">Om skannern</a>');fixLinks();trNode(document.querySelector("footer"));trNode($("#scanNote"));
 }).catch(()=>{})}catch(e){}
+let LASTMAIL="";
 function showMail(h){
-  $("#mailBox").hidden=false;$("#mailStep1").hidden=false;$("#mailStep2").hidden=true;$("#mName").focus();
+  if(LASTMAIL!==h){$("#mEmail").value="";$("#mCode").value="";LASTMAIL=h}
+  $("#mailBox").hidden=false;$("#mailStep1").hidden=false;$("#mailStep2").hidden=true;
+  $("#mEmail").dataset.svplaceholder="namn@"+h;
   $("#mailHint").textContent=(API&&API.email_policy==="domain"?"Använd en e-postadress på webbplatsens domän, till exempel namn@"+h+". ":"")+"Vi skickar en engångskod till adressen. Ditt namn och din adress sparas i vår logg så att vi kan svara om webbplatsens ägare frågar vem som skannat.";
+  trNode($("#mailBox"));$("#mName").focus();
 }
 async function apiScan(){
   const raw=normTarget($("#target").value);
@@ -297,7 +502,7 @@ $("#mSend").onclick=async()=>{
   if(!name||!email){smsg("Fyll i namn och e-postadress.",true);return}
   $("#mSend").disabled=true;smsg("Skickar kod …","busy");
   try{
-    const res=await post("/api/verify/start",{host:PEND.host,name,email,consent:$("#consent").checked});
+    const res=await post("/api/verify/start",{host:PEND.host,name,email,consent:$("#consent").checked,lang:LANG});
     if(!res.ok){smsg(res.j.error||("Fel "+res.status),true);return}
     PEND.id=res.j.id;$("#mailStep2").hidden=false;smsg("Vi har skickat en kod till "+email+". Den gäller i 15 minuter. Kolla även skräpposten.","ok");$("#mCode").focus();
   }catch(err){smsg("Kunde inte skicka koden: "+err.message,true)}
@@ -353,6 +558,7 @@ function render(){
   $("#tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
   $("#view").innerHTML={over:vOver,det:vDet,cmp:vCmp,exp:vExp}[tab]();
   wire();
+  if(LANG==="en")trNode($("#app"));
 }
 function vOver(){
   const rows=[...eps].sort((a,b)=>a.score-b.score).map(e=>{const d=dleft(e.cert);return`<tr>
@@ -411,7 +617,7 @@ function wire(){
 }
 
 /* ---------- Export ---------- */
-function summary(){return eps.map(e=>({endpoint:e.name,file:e.src,status:e.status,score:e.score,tls:e.tls.join(" "),pqc:e.pqc,certKey:e.cert?e.cert.key:"",certSignature:e.cert?e.cert.sig:"",certExpires:e.cert?e.cert.to.slice(0,10):"",findings:e.f.filter(x=>x.l!=="ok").map(x=>x.t).join("; "),recommendations:e.f.filter(x=>x.l!=="ok"&&x.r).map(x=>x.r).join(" | "),references:[...new Set(e.f.filter(x=>x.l!=="ok").flatMap(x=>(x.k||[]).map(k=>REF[k].u)))].join(" ")}))}
+function summary(){return eps.map(e=>({endpoint:e.name,file:e.src,status:e.status,score:e.score,tls:e.tls.join(" "),pqc:e.pqc,certKey:e.cert?e.cert.key:"",certSignature:e.cert?e.cert.sig:"",certExpires:e.cert?e.cert.to.slice(0,10):"",findings:e.f.filter(x=>x.l!=="ok").map(x=>tr(x.t)).join("; "),recommendations:e.f.filter(x=>x.l!=="ok"&&x.r).map(x=>tr(x.r)).join(" | "),references:[...new Set(e.f.filter(x=>x.l!=="ok").flatMap(x=>(x.k||[]).map(k=>REF[k].u)))].join(" ")}))}
 function merged(){
   const seen=new Set(),comps=[],deps=new Map(),comp=[];
   boms.forEach(b=>{
@@ -435,6 +641,10 @@ function doExport(k,id){
   out=text;tab="exp";render();
   try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click()}catch(e){}
 }
+document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
+(function(){let l="";try{l=localStorage.getItem("cbom-lang")||""}catch(e){}
+  if(l!=="sv"&&l!=="en")l=(navigator.language||"").toLowerCase().startsWith("sv")?"sv":"en";
+  setLang(l)})();
 </script>
 </body>
 </html>

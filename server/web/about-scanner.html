@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About the scanner – CBOM-analys</title>
+<style>
+:root{--bg:#eef2f5;--ink:#14212b;--muted:#566874;--line:#d3dce3;--accent:#0b5c8a;--warnbg:#fbeccb;--warn:#6b4500;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a22;--ink:#e6eef3;--muted:#98aab7;--line:#2b3d4a;--accent:#6db8e8;--warnbg:#3d2f0c;--warn:#f0c060}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 56px}
+h1{font-size:1.8rem;margin:0 0 8px}h2{font-size:1.15rem;margin:28px 0 6px}
+a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:4px}
+.draft{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin:12px 0 20px}
+.note{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<p><a href="/">&larr; Back to the service</a></p>
+<h1>About the scanner</h1>
+<div class="draft"><b>Utkast.</b> Fyll i uppgifterna i hakparentes innan publicering och ta bort den här rutan.</div>
+<p>This page is for people who own or run a website and wonder why they see connections from our service.</p>
+
+<h2>What we do</h2>
+<p>The CBOM-analys service lets users check a website’s TLS configuration: which TLS versions, cipher suites and certificates are offered, and whether hybrid post-quantum cryptography is supported. We make no HTTP requests, test no vulnerabilities, send no malformed traffic and do not try to access any data. Only port 443 is scanned.</p>
+
+<h2>What it looks like on your side</h2>
+<ul>
+<li>Roughly [30–40] TLS handshakes from a single address over about half a minute, with short pauses in between.</li>
+<li>Source addresses: [IP addresses from the hosting provider]. Note that the addresses may be shared with other services at the provider.</li>
+<li>Every scan is preceded by a user entering a name and an email address and confirming the address with a one-time code. In the default mode the address must belong to the scanned website’s domain.</li>
+</ul>
+
+<h2>Who has scanned my website?</h2>
+<p>We log the name and email address of the person who requested the scan, together with the time, for at most [30] days. If you own a scanned domain, contact [email address] with the domain and approximate time and we will give you information to the extent data protection rules allow. Note that the email verification shows that the user controls the address, but not with certainty that the user owns the website.</p>
+
+<h2>Ask us to stop scanning your domain</h2>
+<p>Send an email to [email address] with the domain. We will add it to the blocklist within [2] working days. The block also covers subdomains. You can also block the addresses above in your firewall.</p>
+
+<h2>Abuse and security</h2>
+<p>If you suspect abuse of the service, contact [abuse email address]. For security reports, see <a href="/.well-known/security.txt">security.txt</a>.</p>
+<p class="note" style="margin-top:32px"><a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a> · <a href="/about-scanner.html">About the scanner</a> · <a href="/om-skannern.html" hreflang="sv">Svenska</a></p>
+</main>
+</body>
+</html>

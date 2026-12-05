@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terms of use – CBOM-analys</title>
+<style>
+:root{--bg:#eef2f5;--ink:#14212b;--muted:#566874;--line:#d3dce3;--accent:#0b5c8a;--warnbg:#fbeccb;--warn:#6b4500;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a22;--ink:#e6eef3;--muted:#98aab7;--line:#2b3d4a;--accent:#6db8e8;--warnbg:#3d2f0c;--warn:#f0c060}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 56px}
+h1{font-size:1.8rem;margin:0 0 8px}h2{font-size:1.15rem;margin:28px 0 6px}
+a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:4px}
+.draft{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin:12px 0 20px}
+.note{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<p><a href="/">&larr; Back to the service</a></p>
+<h1>Terms of use</h1>
+<p class="note">Last updated: [date]</p>
+<div class="draft"><b>Utkast.</b> Texten ska granskas av en jurist och fyllas i innan publicering. Ta bort den här rutan när det är gjort.</div>
+
+<h2>1. About the service</h2>
+<p>CBOM-analys (the “Service”) is operated by [name or company], [registration number], [address] (“we”). The Service analyses the TLS configuration of public websites and returns a result in CycloneDX (CBOM) format. The Service is a test version and is provided as is.</p>
+
+<h2>2. Who may scan what</h2>
+<p>You may only have the Service scan a website if you own it or have the owner’s permission. Before a scan you enter your name and an email address and confirm the address with a one-time code that we send. In the default mode the address must belong to the website’s domain. By scanning you confirm that the information is correct and that you have the right to scan the website. You are responsible for making sure the scan is permitted under applicable law.</p>
+<p>We store your name and email address in technical logs so that we can answer when the owner of a scanned website asks who requested the scan. See the <a href="/privacy.html">privacy policy</a>.</p>
+
+<h2>3. What the scanner does</h2>
+<p>The scanner performs DNS lookups and TLS handshakes against port 443 on the public address, to read which TLS versions, cipher suites and certificates the server offers and whether it supports hybrid post-quantum cryptography. A scan makes roughly [30–40] connections with short pauses. The scanner sends no HTTP requests, tests no vulnerabilities, sends no malformed traffic and does not try to access data.</p>
+
+<h2>4. Prohibited use</h2>
+<p>You must not: scan systems without permission; bypass verification, rate limits or the blocklist; place an unreasonable load on the Service or other systems; use the Service in automated, large-scale ways without agreement; use the result to prepare or carry out attacks; or publish results about someone else’s system without their permission.</p>
+
+<h2>5. Limits and blocklist</h2>
+<p>We apply rate limits per user and per website and may refuse or stop a scan. The owner of a domain can request at any time that it be blocked by contacting us at [email address], see <a href="/about-scanner.html">About the scanner</a>.</p>
+
+<h2>6. The result</h2>
+<p>The result is guidance, not a guarantee. It may be incomplete and only reflects what can be seen from the outside at the time of the scan. It is not legal or security advice, and you are responsible for decisions you make based on it.</p>
+
+<h2>7. Liability</h2>
+<p>You are liable for damage suffered by us or a third party because you scan without the right to do so or breach these terms. [Lawyer: assess whether and how this clause may be worded.] To the extent permitted by law, we are not liable for indirect or consequential damage. This does not limit our liability for intent or gross negligence.</p>
+
+<h2>8. Personal data</h2>
+<p>How we process personal data is described in our <a href="/privacy.html">privacy policy</a>.</p>
+
+<h2>9. Changes and suspension</h2>
+<p>We may change the Service and these terms, and suspend users who breach them. Continued use after a change means you accept the new terms.</p>
+
+<h2>10. Governing law</h2>
+<p>Swedish law applies. Disputes are settled by [district court], unless mandatory rules say otherwise.</p>
+
+<h2>11. Contact</h2>
+<p>[email address]</p>
+<p class="note" style="margin-top:32px"><a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a> · <a href="/about-scanner.html">About the scanner</a> · <a href="/villkor.html" hreflang="sv">Svenska</a></p>
+</main>
+</body>
+</html>

@@ -42,6 +42,11 @@ Köra på Render: se [../RENDER.md](../RENDER.md).
 | `MAIL_PROVIDER` | tom | `log` skriver koden i loggen i stället för att skicka e-post. **Endast för test.** |
 | `MAIL_DAILY_CAP` | `200` | Högsta antal e-postmeddelanden per dygn. |
 | `LOG_IDENTITY` | `true` | Loggar namn och e-post för den som begärt en skanning (spårbarhet). |
+| `LOG_IP` | `hash` | `hash`: IP-adressen pseudonymiseras i logg och historik. `plain`: riktig IP-adress (IPv6 som /64). Uppdatera integritetspolicyn om du väljer `plain`. |
+| `RETENTION_DAYS` | `30` | Hur länge historiken sparas. Äldre poster rensas automatiskt. |
+| `HISTORY_FILE` | tom | Fil där historiken sparas (JSON-rader). Utan fil finns historiken bara i minnet och försvinner vid omstart. Kräver en disk på Render. |
+| `ADMIN_EMAILS` | tom | Administratörer, kommaseparerade e-postadresser. De loggar in på `/admin.html` med en engångskod som skickas till adressen. Kräver e-postinställningarna. |
+| `ADMIN_TOKEN` | tom | Valfritt reservlösenord (minst 20 tecken) till admin. Lämna tomt om du bara vill använda e-postinloggning. |
 
 ## Så fungerar verifieringen
 
@@ -52,6 +57,13 @@ Köra på Render: se [../RENDER.md](../RENDER.md).
 **Viktigt om vad det bevisar:** e-postverifieringen visar att användaren kontrollerar adressen och gör användaren spårbar. Med `EMAIL_POLICY=domain` måste adressen dessutom tillhöra webbplatsens domän, vilket är ett rimligt ägarbevis. Med `any` bevisas inte att användaren äger webbplatsen, så den inställningen bör bara användas efter juridisk bedömning.
 
 Skydd mot missbruk av e-postutskicket: namnfältet tillåter bara bokstäver och används inte i mejlet, och det finns gränser per IP (5 per timme), per adress (3 per timme) och per dygn.
+
+## Historik och spärrning
+
+- **Admin-inloggning:** lägg administratörernas adresser i `ADMIN_EMAILS`. Inloggningen sker med e-postkod (10 minuter) och ger en session på 30 minuter. Adressen kontrolleras vid varje anrop, så en borttagen administratör förlorar åtkomsten direkt efter omdeploy. Alla adminåtgärder (inloggning, sökning, CSV, spärr) loggas som händelsen `admin`.
+- **Historik:** varje bekräftad skanning och varje skickad kod sparas med tid, värdnamn, e-post, namn och IP (enligt `LOG_IDENTITY` och `LOG_IP`). Öppna `/admin.html`, ange `ADMIN_TOKEN`, sök på domän, e-post, namn eller IP, och ladda ner CSV.
+- **Spärra en domän:** på `/admin.html` (gäller direkt) och/eller i variabeln `BLOCKLIST` i Render (kommaseparerad, bestående). Spärren gäller även underdomäner och stoppar både koder och skanningar.
+- **Varaktighet:** historik och spärrar som läggs till på admin-sidan finns bara kvar efter en omstart om `HISTORY_FILE` respektive `BLOCKLIST_FILE` pekar på en disk.
 
 ## Skydd som finns inbyggda
 

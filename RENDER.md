@@ -48,3 +48,13 @@ Tjänsten skickar en engångskod till användaren. Renders gratisplan blockerar 
 - **Användarvillkor.** Jag har inte kunnat verifiera Renders regler om skanning. Läs Renders villkor och be supporten om godkännande innan du går live.
 - **Personuppgiftsbiträden.** Du behöver biträdesavtal med Render och med din e-postleverantör, och ska nämna dem i integritetspolicyn. Loggarna innehåller nu namn och e-post (se `LOG_IDENTITY`), så kontrollera Renders loggretention mot den lagringstid du anger.
 - **Spärrlista.** Gratisplanen har ingen disk, så använd `BLOCKLIST` (kommaseparerade domäner).
+
+## 7. Historik, spärrar och admin
+
+- **Lägga till en administratör:** i Render, under **Environment**, sätt `ADMIN_EMAILS` till adresserna, kommaseparerade, till exempel `du@foretag.se,kollega@foretag.se`. Spara. Efter omdeploy öppnar de `https://<din-tjänst>.onrender.com/admin.html`, anger sin adress och får en engångskod. **Ta bort en administratör** genom att ta bort adressen ur listan. E-postutskicket måste vara konfigurerat (Brevo, eller `MAIL_PROVIDER=log` för test där koden syns i Renders logg).
+- **Se vem som skannat vad:** på admin-sidan söker du på domän, e-post, namn eller IP, filtrerar på händelse och laddar ner CSV. Adminåtgärder loggas också (händelsen `admin`). Utan `ADMIN_EMAILS` och `ADMIN_TOKEN` är admin avstängd.
+- **Reservlösenord:** `ADMIN_TOKEN` (minst 20 tecken) fungerar fortfarande om du sätter den, men är valfri.
+- **IP-adress i historiken:** standard är en pseudonymiserad IP (`LOG_IP=hash`). Vill du se riktiga IP-adresser, sätt `LOG_IP=plain` och uppdatera integritetspolicyn.
+- **Spärra en domän:** antingen på admin-sidan (direkt) eller genom att lägga domänen i `BLOCKLIST` i Render (till exempel `exempel.se,annan.com`), vilket sparas bestående men kräver omdeploy. Gör gärna båda.
+- **Historiken och omstarter:** på gratisplanen finns ingen disk, så historiken och admin-spärrar finns bara i minnet och försvinner vid omstart eller när tjänsten vilar. För bestående historik behövs en betald plan med en disk (se kommentaren i `render.yaml`), och `HISTORY_FILE=/data/history.jsonl`. Alternativt kan du skicka Renders loggar till en extern loggtjänst.
+- **Rensning:** poster äldre än `RETENTION_DAYS` (standard 30) tas bort automatiskt.

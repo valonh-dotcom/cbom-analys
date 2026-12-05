@@ -30,3 +30,17 @@ services:
         value: "true"
       - key: LOG_IDENTITY
         value: "true"          # loggar namn och e-post för spårbarhet. Se integritetspolicyn.
+      - key: LOG_IP
+        value: hash            # hash = pseudonymiserad IP i logg och historik. plain = riktig IP (uppdatera integritetspolicyn)
+      - key: RETENTION_DAYS
+        value: "30"            # hur länge historiken sparas
+      - key: ADMIN_EMAILS
+        sync: false            # administratörer som loggar in på /admin.html med e-postkod, kommaseparerade
+      - key: ADMIN_TOKEN
+        sync: false            # valfritt reservlösenord till admin (minst 20 tecken). Lämna tom om du inte vill ha det.
+    # Historik som överlever omstarter kräver en betald plan och en disk. Avkommentera då:
+    # disk:
+    #   name: data
+    #   mountPath: /data
+    #   sizeGB: 1
+    # och sätt HISTORY_FILE=/data/history.jsonl och BLOCKLIST_FILE=/data/blocklist.txt

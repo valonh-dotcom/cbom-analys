@@ -2,6 +2,8 @@ package main
 
 import (
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 )
@@ -164,5 +166,63 @@ func TestRefund(t *testing.T) {
 	s.refund("k")
 	if !s.allowN("k", 1, time.Hour) || !s.allowMailToday() {
 		t.Fatal("efter återbetalning ska ett nytt försök tillåtas")
+	}
+}
+
+func TestHistoryPrune(t *testing.T) {
+	s := newTestServer()
+	s.cfg.retentionDays = 30
+	s.record(histEntry{Time: time.Now().Add(-40 * 24 * time.Hour), Host: "old.org"})
+	s.record(histEntry{Time: time.Now(), Host: "new.org"})
+	if len(s.hist) != 1 || s.hist[0].Host != "new.org" {
+		t.Fatal("gamla poster ska rensas efter lagringstiden")
+	}
+}
+
+func TestCooldownLeft(t *testing.T) {
+	s := newTestServer()
+	s.cfg.hostCooldown = time.Minute
+	s.hosts["k"] = time.Now()
+	if s.cooldownLeft("k") <= 0 || s.cooldownLeft("annan") != 0 {
+		t.Fatal("väntetiden ska gälla bara för den skannade webbplatsen")
+	}
+}
+
+func TestCSVSafeAndDynBlock(t *testing.T) {
+	if csvSafe("=1+1") != "'=1+1" || csvSafe("anna@x.se") != "anna@x.se" {
+		t.Fatal("csvSafe fungerar inte")
+	}
+	s := newTestServer()
+	s.dyn = []string{"spärrad.se"}
+	if !s.blocked("www.spärrad.se") {
+		t.Fatal("dynamiskt spärrad domän ska blockeras, även underdomäner")
+	}
+}
+
+func TestAdminAuth(t *testing.T) {
+	s := newTestServer()
+	s.cfg.adminEmails = []string{"admin@x.se"}
+	s.cfg.adminToken = "0123456789abcdef0123"
+	mk := func(tok string) *http.Request {
+		r := httptest.NewRequest("GET", "/admin/api/history", nil)
+		if tok != "" {
+			r.Header.Set("Authorization", "Bearer "+tok)
+		}
+		return r
+	}
+	exp := time.Now().Add(time.Minute).Unix()
+	if who, ok := s.adminOK(httptest.NewRecorder(), mk(s.cfg.adminToken)); !ok || who != "token" {
+		t.Fatal("ADMIN_TOKEN ska godkännas")
+	}
+	good := s.signSession(session{Host: "admin", Email: "admin@x.se", Exp: exp})
+	if who, ok := s.adminOK(httptest.NewRecorder(), mk(good)); !ok || who != "admin@x.se" {
+		t.Fatal("session för tillåten administratör ska godkännas")
+	}
+	notListed := s.signSession(session{Host: "admin", Email: "evil@x.se", Exp: exp})
+	userTok := s.signSession(session{Host: "a.org", Email: "admin@x.se", Exp: exp})
+	for name, tok := range map[string]string{"ej i listan": notListed, "användartoken": userTok, "ingen": "", "fel token": "nope"} {
+		if _, ok := s.adminOK(httptest.NewRecorder(), mk(tok)); ok {
+			t.Fatalf("ska nekas: %s", name)
+		}
 	}
 }
