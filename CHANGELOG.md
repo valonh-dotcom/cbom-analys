@@ -2,6 +2,9 @@
 
 ## 0.2.0
 
+- Verifieringen på skannern följer adminsidans upplägg: namn och e-post först, därefter en dialogruta för koden (med knappar för att skicka igen och ändra adress).
+- IPv4 prioriteras vid skanning, IPv6 används bara om inget annat finns, och den skannade adressen visas i resultatet.
+- Godkända kopplingar: personer med e-post på en domän kan tillåtas skanna andra domäner som företaget äger.
 - Spärrlista i admin med möjlighet att häva spärrar. Admin-sidan har fått enklare layout med flikar (Historik, Spärrade domäner, Adminlogg).
 - Permanent lagring av historik och spärrar i Upstash Redis (valfritt).
 - Administratörer kan skanna alla publika webbplatser utan e-postverifiering, med full loggning.

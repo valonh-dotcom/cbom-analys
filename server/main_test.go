@@ -78,7 +78,7 @@ func TestAllowNAndMailCap(t *testing.T) {
 }
 
 func TestBuildBOMWithoutTLS(t *testing.T) {
-	b := buildBOM("example.org", nil, nil, "not-supported", "")
+	b := buildBOM("example.org", nil, nil, "not-supported", "", scanInfo{})
 	if b["specVersion"] != "1.6" || b["bomFormat"] != "CycloneDX" {
 		t.Fatal("ogiltig CBOM")
 	}
@@ -276,5 +276,35 @@ func TestUpstashClient(t *testing.T) {
 	bad := &upstash{url: srv.URL, token: "fel", hc: srv.Client()}
 	if err := bad.addBlock(ctx, "x.org"); err == nil {
 		t.Fatal("fel token ska ge fel")
+	}
+}
+
+func TestOrderIPs(t *testing.T) {
+	in := []net.IP{net.ParseIP("2606:4700::1"), net.ParseIP("1.2.3.4"), net.ParseIP("1.2.3.4"), net.ParseIP("5.6.7.8"), net.ParseIP("2606:4700::2")}
+	out := orderIPs(in)
+	if len(out) != 4 || out[0].String() != "1.2.3.4" || out[1].String() != "5.6.7.8" || out[2].To4() != nil || out[3].To4() != nil {
+		t.Fatalf("IPv4 ska komma först utan dubbletter: %v", out)
+	}
+	only6 := orderIPs([]net.IP{net.ParseIP("2606:4700::1")})
+	if len(only6) != 1 || only6[0].To4() != nil {
+		t.Fatal("endast IPv6 ska användas om inget annat finns")
+	}
+}
+
+func TestEmailAllowedWithOwnerMap(t *testing.T) {
+	s := newTestServer()
+	s.cfg.ownerMap = parseOwnerMap("techstage.se=saas1.com,saas2.io; annat.se=x.org")
+	s.owners = map[string][]string{"admin.se": {"y.org"}}
+	yes := [][2]string{{"a@techstage.se", "www.techstage.se"}, {"a@techstage.se", "app.saas1.com"}, {"a@mail.techstage.se", "saas2.io"}, {"a@admin.se", "y.org"}}
+	for _, c := range yes {
+		if !s.emailAllowed(c[0], c[1]) {
+			t.Errorf("borde tillåtas: %v", c)
+		}
+	}
+	no := [][2]string{{"a@techstage.se", "x.org"}, {"a@gmail.com", "saas1.com"}, {"a@annat.se", "saas1.com"}}
+	for _, c := range no {
+		if s.emailAllowed(c[0], c[1]) {
+			t.Errorf("borde nekas: %v", c)
+		}
 	}
 }

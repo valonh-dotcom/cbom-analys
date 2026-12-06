@@ -75,3 +75,9 @@ Tänk på att Upstash blir ett personuppgiftsbiträde (namn och e-post i histori
 ## 9. Administratörer skannar utan begränsningar
 
 Inloggade administratörer kan skanna alla publika webbplatser utan e-postverifiering, domänkrav eller väntetid. På admin-sidan: **Öppna skannern** (du är då inloggad som admin). Alla skanningar loggas med din e-post, namnet "admin", IP och tid. Spärrlistan och skyddet mot interna adresser gäller även för admin.
+
+## 10. Företag med flera domäner utan e-post
+
+Standardläget kräver att e-postadressen tillhör webbplatsens domän. Äger ett företag fler tjänster utan egna mejladresser kan du koppla ihop dem: på admin-sidan, fliken **Godkända kopplingar**, anger du företagets e-postdomän (till exempel `foretag.se`) och de domäner den får skanna (`tjanst1.com, tjanst2.io`). Kopplingen sparas i Upstash. Du kan också sätta variabeln `OWNER_MAP` i Render (`foretag.se=tjanst1.com,tjanst2.io;annat.se=x.org`).
+
+Kontrollera att företaget verkligen äger tjänsterna, och att leverantören av tjänsten inte har invändningar mot skanning av sin infrastruktur.

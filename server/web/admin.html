@@ -90,6 +90,7 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
   <div class="tabs" role="tablist" id="tabs">
     <button role="tab" data-tab="history" aria-selected="true">Historik</button>
     <button role="tab" data-tab="blocks" aria-selected="false">Spärrade domäner <span class="b neu" id="blockCount">0</span></button>
+    <button role="tab" data-tab="owners" aria-selected="false">Godkända kopplingar</button>
     <button role="tab" data-tab="adminlog" aria-selected="false">Adminlogg</button>
   </div>
 
@@ -118,6 +119,20 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
       </div>
       <p class="note" id="blinfo"></p>
       <div class="scroll"><table><thead><tr><th>Domän</th><th>Källa</th><th>Åtgärd</th></tr></thead><tbody id="brows"></tbody></table><div class="empty" id="bempty" hidden>Inga domäner är spärrade.</div></div>
+    </div>
+  </section>
+
+  <section id="tab-owners" hidden>
+    <div class="card">
+      <h2>Godkända kopplingar</h2>
+      <p class="note">Låter personer med en e-postadress på en viss domän skanna andra domäner som företaget äger, till exempel SaaS-tjänster utan egna e-postadresser. Lägg bara upp kopplingar du har kontrollerat. Tänk på att du också behöver ha rätt att skanna tjänstens infrastruktur om en leverantör driver den.</p>
+      <div class="row" style="margin-top:12px">
+        <div class="field"><label for="oed">E-postdomän</label><input id="oed" type="text" placeholder="foretag.se"></div>
+        <div class="field" style="flex:2 1 320px"><label for="odoms">Domäner som får skannas (kommaseparerade)</label><input id="odoms" type="text" placeholder="tjanst1.com, tjanst2.io"></div>
+        <button class="primary" id="osave">Spara koppling</button>
+      </div>
+      <p class="note" id="oinfo"></p>
+      <div class="scroll"><table><thead><tr><th>E-postdomän</th><th>Får skanna</th><th>Källa</th><th>Åtgärd</th></tr></thead><tbody id="orows"></tbody></table><div class="empty" id="oempty" hidden>Inga kopplingar ännu. Utan koppling måste e-postadressen tillhöra webbplatsens domän.</div></div>
     </div>
   </section>
 
@@ -155,7 +170,7 @@ async function call(path,opt={}){
 function fmtTime(iso){const d=new Date(iso);if(isNaN(d))return esc(iso);return '<time datetime="'+esc(iso)+'" title="'+esc(iso.replace("T"," ").slice(0,19))+' UTC">'+d.toLocaleString("sv-SE",{dateStyle:"short",timeStyle:"medium"})+'</time>'}
 const EVL={scan:["Skanning","info"],verify:["Kod skickad","neu"],admin:["Admin","warn"]};
 function evBadge(e){const v=EVL[e]||[e,"neu"];return '<span class="b '+v[1]+'">'+esc(v[0])+'</span>'}
-const RESL={ok:["Lyckades","ok"],code_sent:["Kod skickad","neu"],login:["Inloggning","neu"],search:["Sökning","neu"],csv:["CSV-export","neu"],block:["Spärr","warn"],unblock:["Spärr hävd","warn"],blocked:["Spärrad","bad"],cooldown:["Väntetid","warn"],rate_limited:["Gräns nådd","warn"],email_required:["E-post krävs","warn"],lookup_failed:["Uppslag misslyckades","bad"],blocked_ip:["Intern adress","bad"],busy:["Upptagen","warn"]};
+const RESL={ok:["Lyckades","ok"],code_sent:["Kod skickad","neu"],login:["Inloggning","neu"],search:["Sökning","neu"],csv:["CSV-export","neu"],block:["Spärr","warn"],"owner-set":["Koppling sparad","warn"],"owner-remove":["Koppling borttagen","warn"],unblock:["Spärr hävd","warn"],blocked:["Spärrad","bad"],cooldown:["Väntetid","warn"],rate_limited:["Gräns nådd","warn"],email_required:["E-post krävs","warn"],lookup_failed:["Uppslag misslyckades","bad"],blocked_ip:["Intern adress","bad"],busy:["Upptagen","warn"]};
 function resBadge(r){const v=RESL[r]||[r,"neu"];return '<span class="b '+v[1]+'">'+esc(v[0])+'</span>'}
 
 function renderHistory(entries){
@@ -175,6 +190,27 @@ function renderBlocks(items){
   $("#bempty").hidden=items.length>0;
   document.querySelectorAll("[data-un]").forEach(b=>b.onclick=()=>unblock(b.dataset.un,b));
 }
+function renderOwners(items){
+  items=items||[];
+  $("#orows").innerHTML=items.map(i=>{const s=SRC[i.source]||[i.source,"neu"];
+    return "<tr><td>"+esc(i.email_domain)+'</td><td class=wrapc>'+esc((i.domains||[]).join(", "))+'</td><td><span class="b '+s[1]+'">'+esc(s[0])+"</span></td><td>"+(i.removable?'<button class="danger" data-orm="'+esc(i.email_domain)+'">Ta bort</button>':'<span class="note">Ändras i Render (OWNER_MAP)</span>')+"</td></tr>"}).join("");
+  $("#oempty").hidden=items.length>0;
+  document.querySelectorAll("[data-orm]").forEach(b=>b.onclick=()=>removeOwner(b.dataset.orm,b));
+}
+async function loadOwners(){const j=await call("/admin/api/owners");renderOwners(j.items);$("#oinfo").textContent=storageNote(j.storage)}
+async function removeOwner(ed,btn){
+  if(!confirm("Ta bort kopplingen för "+ed+"?"))return;
+  busy(btn,true,"Tar bort…");
+  try{const j=await call("/admin/api/owners/remove",{method:"POST",body:JSON.stringify({email_domain:ed})});renderOwners(j.items);toast("Kopplingen är borttagen.","ok")}
+  catch(e){toast(e.message,"err");busy(btn,false)}
+}
+$("#osave").onclick=async()=>{
+  const ed=$("#oed").value.trim(),doms=$("#odoms").value.split(/[\s,;]+/).filter(Boolean);
+  if(!ed||!doms.length){toast("Ange e-postdomän och minst en domän.","err");return}
+  busy($("#osave"),true,"Sparar…");
+  try{const j=await call("/admin/api/owners",{method:"POST",body:JSON.stringify({email_domain:ed,domains:doms})});renderOwners(j.items);$("#oed").value="";$("#odoms").value="";toast("Kopplingen är sparad.","ok")}
+  catch(e){toast(e.message,"err")}finally{busy($("#osave"),false)}
+};
 function storageNote(s){
   $("#memBanner").hidden=(s!=="memory");
   return s==="upstash"?"Sparas permanent i Upstash.":s==="file"?"Sparas i en fil.":"Sparas bara i minnet.";
@@ -217,7 +253,8 @@ $("#csv").onclick=async()=>{
 
 function showTab(t){
   document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t?"true":"false"));
-  for(const k of ["history","blocks","adminlog"])$("#tab-"+k).hidden=(k!==t);
+  for(const k of ["history","blocks","owners","adminlog"])$("#tab-"+k).hidden=(k!==t);
+  if(t==="owners")loadOwners().catch(e=>toast(e.message,"err"));
   if(t==="adminlog")loadAdminLog().catch(e=>toast(e.message,"err"));
 }
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
@@ -228,7 +265,7 @@ function signedIn(){
 }
 function signOut(msg){
   TOKEN="";EMAIL="";LOGIN_ID="";ss.del(KT);ss.del(KE);
-  for(const id of ["#tok","#code","#email","#q","#dom"])$(id).value="";
+  for(const id of ["#tok","#code","#email","#q","#dom","#oed","#odoms"])$(id).value="";
   $("#step2").hidden=true;$("#step1").hidden=false;$("#s1").style.fontWeight="700";$("#s2").style.fontWeight="400";
   $("#loginCard").hidden=false;$("#app").hidden=true;
   $("#userChip").hidden=true;$("#openScanner").hidden=true;$("#logout").hidden=true;
@@ -236,7 +273,7 @@ function signOut(msg){
 }
 async function enter(token,email){
   TOKEN=token;EMAIL=email;
-  await Promise.all([loadHistory(),loadBlocks()]);
+  await Promise.all([loadHistory(),loadBlocks(),loadOwners()]);
   ss.set(KT,token);ss.set(KE,email);signedIn();showTab("history");
 }
 $("#logout").onclick=()=>signOut("Du är utloggad.");

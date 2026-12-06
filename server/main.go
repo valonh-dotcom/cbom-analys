@@ -37,6 +37,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -81,6 +82,7 @@ type config struct {
 	adminEmails   []string
 	upstashURL    string
 	upstashToken  string
+	ownerMap      map[string][]string
 }
 
 func env(key, def string) string {
@@ -133,6 +135,7 @@ func loadConfig() config {
 		adminEmails:   parseList(os.Getenv("ADMIN_EMAILS")),
 		upstashURL:    strings.TrimRight(os.Getenv("UPSTASH_REDIS_REST_URL"), "/"),
 		upstashToken:  os.Getenv("UPSTASH_REDIS_REST_TOKEN"),
+		ownerMap:      parseOwnerMap(os.Getenv("OWNER_MAP")),
 	}
 	if c.addr == "" {
 		// Render och liknande plattformar anger porten i PORT.
@@ -228,21 +231,38 @@ var errBlockedIP = errors.New("blockerad adress")
 
 // pickPublicIP slår upp värdnamnet och nekar om NÅGON adress är icke-publik.
 // Skanningen ansluter sedan till just den returnerade adressen (skydd mot DNS-rebinding).
-func pickPublicIP(ctx context.Context, host string) (net.IP, error) {
+func pickPublicIPs(ctx context.Context, host string) ([]net.IP, error) {
 	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
 	if err != nil || len(addrs) == 0 {
 		return nil, errors.New("uppslagning misslyckades")
 	}
-	var chosen net.IP
+	ips := make([]net.IP, 0, len(addrs))
 	for _, a := range addrs {
 		if !isPublicIP(a.IP) {
 			return nil, errBlockedIP
 		}
-		if chosen == nil || (chosen.To4() == nil && a.IP.To4() != nil) {
-			chosen = a.IP
+		ips = append(ips, a.IP)
+	}
+	return orderIPs(ips), nil
+}
+
+// orderIPs lägger IPv4-adresser först och IPv6-adresser sist, utan dubbletter.
+func orderIPs(in []net.IP) []net.IP {
+	var v4, v6 []net.IP
+	seen := map[string]bool{}
+	for _, ip := range in {
+		k := ip.String()
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		if ip.To4() != nil {
+			v4 = append(v4, ip)
+		} else {
+			v6 = append(v6, ip)
 		}
 	}
-	return chosen, nil
+	return append(v4, v6...)
 }
 
 // ---------------------------------------------------------------------------
@@ -266,6 +286,7 @@ type server struct {
 	hist    []histEntry
 	dyn     []string
 	db      *upstash
+	owners  map[string][]string
 }
 
 func (s *server) mac(msg string) string {
@@ -937,6 +958,7 @@ type upstash struct {
 const (
 	histKey  = "cbom:hist"
 	blockKey = "cbom:block"
+	ownerKey = "cbom:owners"
 )
 
 func (u *upstash) do(ctx context.Context, args ...any) (json.RawMessage, error) {
@@ -1231,6 +1253,203 @@ func (s *server) handleAdminUnblock(w http.ResponseWriter, r *http.Request) {
 	s.blockResponse(w)
 }
 
+func parseOwnerMap(s string) map[string][]string {
+	out := map[string][]string{}
+	for _, part := range strings.FieldsFunc(s, func(r rune) bool { return r == ';' || r == '\n' }) {
+		kv := strings.SplitN(part, "=", 2)
+		if len(kv) != 2 {
+			continue
+		}
+		k := strings.ToLower(strings.TrimSpace(kv[0]))
+		if doms := parseList(kv[1]); k != "" && len(doms) > 0 {
+			out[k] = doms
+		}
+	}
+	return out
+}
+
+func (s *server) ownedDomains(emailDomain string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append(append([]string(nil), s.cfg.ownerMap[emailDomain]...), s.owners[emailDomain]...)
+}
+
+// emailAllowed: adressen tillhör webbplatsens domän, eller en administratör har kopplat adressens domän till webbplatsen.
+func (s *server) emailAllowed(email, host string) bool {
+	if emailMatchesHost(email, host) {
+		return true
+	}
+	at := strings.LastIndex(email, "@")
+	if at < 0 {
+		return false
+	}
+	for d := email[at+1:]; strings.Contains(d, "."); d = d[strings.Index(d, ".")+1:] {
+		for _, m := range s.ownedDomains(d) {
+			if host == m || strings.HasSuffix(host, "."+m) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+type ownerItem struct {
+	EmailDomain string   `json:"email_domain"`
+	Domains     []string `json:"domains"`
+	Source      string   `json:"source"`
+	Removable   bool     `json:"removable"`
+}
+
+func (s *server) ownerItems() []ownerItem {
+	items := []ownerItem{}
+	s.mu.Lock()
+	for k, v := range s.cfg.ownerMap {
+		items = append(items, ownerItem{EmailDomain: k, Domains: v, Source: "env"})
+	}
+	for k, v := range s.owners {
+		items = append(items, ownerItem{EmailDomain: k, Domains: v, Source: "admin", Removable: true})
+	}
+	s.mu.Unlock()
+	sort.Slice(items, func(i, j int) bool { return items[i].EmailDomain < items[j].EmailDomain })
+	return items
+}
+
+func (u *upstash) setOwner(ctx context.Context, emailDomain string, domains []string) error {
+	_, err := u.do(ctx, "HSET", ownerKey, emailDomain, strings.Join(domains, ","))
+	return err
+}
+
+func (u *upstash) delOwner(ctx context.Context, emailDomain string) error {
+	_, err := u.do(ctx, "HDEL", ownerKey, emailDomain)
+	return err
+}
+
+func (u *upstash) loadOwners(ctx context.Context) (map[string][]string, error) {
+	res, err := u.do(ctx, "HGETALL", ownerKey)
+	if err != nil {
+		return nil, err
+	}
+	var flat []string
+	if err := json.Unmarshal(res, &flat); err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for i := 0; i+1 < len(flat); i += 2 {
+		out[flat[i]] = parseList(flat[i+1])
+	}
+	return out, nil
+}
+
+func (s *server) loadOwners() {
+	if s.db == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	m, err := s.db.loadOwners(ctx)
+	if err != nil {
+		log.Printf("kunde inte läsa kopplingar från Upstash: %v", err)
+		return
+	}
+	s.mu.Lock()
+	s.owners = m
+	s.mu.Unlock()
+}
+
+func (s *server) handleAdminOwners(w http.ResponseWriter, r *http.Request) {
+	who, ok := s.adminOK(w, r)
+	if !ok {
+		return
+	}
+	if r.Method == http.MethodPost {
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
+		var body struct {
+			EmailDomain string   `json:"email_domain"`
+			Domains     []string `json:"domains"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
+			return
+		}
+		ed, valid := normalizeHost(body.EmailDomain)
+		if !valid {
+			writeErr(w, http.StatusBadRequest, "invalid_host", "Ogiltig e-postdomän. Ange till exempel foretag.se.")
+			return
+		}
+		var doms []string
+		for _, d := range body.Domains {
+			nd, v := normalizeHost(d)
+			if !v {
+				writeErr(w, http.StatusBadRequest, "invalid_host", "Ogiltig domän: "+strings.TrimSpace(d))
+				return
+			}
+			if !hasStr(doms, nd) {
+				doms = append(doms, nd)
+			}
+		}
+		if len(doms) == 0 || len(doms) > 50 {
+			writeErr(w, http.StatusBadRequest, "bad_request", "Ange mellan 1 och 50 domäner.")
+			return
+		}
+		s.mu.Lock()
+		s.owners[ed] = doms
+		s.mu.Unlock()
+		s.record(s.adminEntry(r, who, ed+" -> "+strings.Join(doms, ","), "owner-set"))
+		if s.db != nil {
+			ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+			err := s.db.setOwner(ctx, ed, doms)
+			cancel()
+			if err != nil {
+				log.Printf("kunde inte spara koppling i Upstash: %v", err)
+				writeErr(w, http.StatusBadGateway, "storage_failed", "Kopplingen gäller nu men kunde inte sparas permanent. Försök igen.")
+				return
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, obj{"items": s.ownerItems(), "storage": s.blockStorage()})
+}
+
+func (s *server) handleAdminOwnerRemove(w http.ResponseWriter, r *http.Request) {
+	who, ok := s.adminOK(w, r)
+	if !ok {
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method", "Använd POST.")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 512)
+	var body struct {
+		EmailDomain string `json:"email_domain"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
+		return
+	}
+	ed := strings.ToLower(strings.TrimSpace(body.EmailDomain))
+	s.mu.Lock()
+	_, found := s.owners[ed]
+	delete(s.owners, ed)
+	s.mu.Unlock()
+	if s.db != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		if err := s.db.delOwner(ctx, ed); err != nil {
+			log.Printf("kunde inte ta bort koppling i Upstash: %v", err)
+		}
+		cancel()
+	}
+	if !found {
+		if _, inEnv := s.cfg.ownerMap[ed]; inEnv {
+			writeErr(w, http.StatusBadRequest, "env_owner", "Kopplingen kommer från miljövariabeln OWNER_MAP i Render. Ändra den där.")
+		} else {
+			writeErr(w, http.StatusNotFound, "not_found", "Kopplingen finns inte.")
+		}
+		return
+	}
+	s.record(s.adminEntry(r, who, ed, "owner-remove"))
+	writeJSON(w, http.StatusOK, obj{"items": s.ownerItems(), "storage": s.blockStorage()})
+}
+
 func (s *server) handleVerifyStart(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeErr(w, http.StatusMethodNotAllowed, "method", "Använd POST.")
@@ -1280,8 +1499,12 @@ func (s *server) handleVerifyStart(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusForbidden, "blocked", "Ägaren till webbplatsen har begärt att den inte ska skannas av tjänsten.")
 		return
 	}
-	if s.cfg.emailPolicy == "domain" && !emailMatchesHost(email, host) {
-		writeErr(w, http.StatusBadRequest, "email_domain", "E-postadressen måste tillhöra webbplatsens domän, till exempel namn@"+host+".")
+	if s.cfg.emailPolicy == "domain" && !s.emailAllowed(email, host) {
+		msg := "E-postadressen måste tillhöra webbplatsens domän, till exempel namn@" + host + "."
+		if s.cfg.contact != "" {
+			msg += " Äger ni webbplatsen men saknar e-post på domänen? Kontakta " + s.cfg.contact + "."
+		}
+		writeErr(w, http.StatusBadRequest, "email_domain", msg)
 		return
 	}
 	if left := s.cooldownLeft(s.mac("host:" + host)[:16]); left > 0 {
@@ -1399,12 +1622,36 @@ func (s *server) handleVerifyConfirm(w http.ResponseWriter, r *http.Request) {
 
 type scanner struct {
 	host string
-	ip   net.IP
+	ips  []net.IP
+	used net.IP
+}
+
+type scanInfo struct {
+	used net.IP
+	all  []net.IP
+}
+
+// dial provar adresserna i ordning (IPv4 först). När en adress fungerat används den för resten av skanningen.
+func (sc *scanner) dial(ctx context.Context) (net.Conn, error) {
+	order := sc.ips
+	if sc.used != nil {
+		order = []net.IP{sc.used}
+	}
+	var lastErr error = errors.New("inga adresser att ansluta till")
+	for _, ip := range order {
+		d := net.Dialer{Timeout: 5 * time.Second}
+		c, err := d.DialContext(ctx, "tcp", net.JoinHostPort(ip.String(), "443"))
+		if err == nil {
+			sc.used = ip
+			return c, nil
+		}
+		lastErr = err
+	}
+	return nil, lastErr
 }
 
 func (sc *scanner) handshake(ctx context.Context, cfg *tls.Config) (tls.ConnectionState, error) {
-	d := net.Dialer{Timeout: 5 * time.Second}
-	conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(sc.ip.String(), "443"))
+	conn, err := sc.dial(ctx)
 	if err != nil {
 		return tls.ConnectionState{}, err
 	}
@@ -1546,10 +1793,10 @@ func (sc *scanner) run(ctx context.Context) obj {
 		}
 	}
 
-	return buildBOM(host, protos, leaf, pqc, group)
+	return buildBOM(host, protos, leaf, pqc, group, scanInfo{used: sc.used, all: sc.ips})
 }
 
-func buildBOM(host string, protos []protoRes, leaf *x509.Certificate, pqc, group string) obj {
+func buildBOM(host string, protos []protoRes, leaf *x509.Certificate, pqc, group string, info scanInfo) obj {
 	hostRef := "host/" + refRe.ReplaceAllString(host+"-443", "_")
 	comps := []obj{}
 	deps := []string{}
@@ -1655,6 +1902,18 @@ func buildBOM(host string, protos []protoRes, leaf *x509.Certificate, pqc, group
 	}
 	if group != "" {
 		hostProps = append(hostProps, prop("cbom-scan:negotiated-group", group))
+	}
+	if info.used != nil {
+		ver := "IPv6"
+		if info.used.To4() != nil {
+			ver = "IPv4"
+		}
+		hostProps = append(hostProps, prop("cbom-scan:ip", info.used.String()), prop("cbom-scan:ip-version", ver))
+		var all []string
+		for _, ip := range info.all {
+			all = append(all, ip.String())
+		}
+		hostProps = append(hostProps, prop("cbom-scan:resolved-ips", strings.Join(all, ",")))
 	}
 	comps = append(comps, obj{"type": "application", "bom-ref": hostRef, "name": host + ":443", "properties": hostProps})
 
@@ -1806,7 +2065,7 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rctx, rcancel := context.WithTimeout(ctx, 10*time.Second)
-	target, err := pickPublicIP(rctx, host)
+	targets, err := pickPublicIPs(rctx, host)
 	rcancel()
 	if err != nil {
 		code, msg := "lookup_failed", "Värdnamnet kunde inte slås upp."
@@ -1818,7 +2077,7 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sc := &scanner{host: host, ip: target}
+	sc := &scanner{host: host, ips: targets}
 	bom := sc.run(ctx)
 	logf(host, "ok")
 	writeJSON(w, http.StatusOK, bom)
@@ -1845,6 +2104,7 @@ func main() {
 		hosts: map[string]time.Time{},
 		rl:    map[string][]time.Time{},
 		pend:  map[string]*pending{},
+		owners: map[string][]string{},
 	}
 	switch {
 	case cfg.mailProvider == "log":
@@ -1859,6 +2119,7 @@ func main() {
 	}
 	s.loadHistory()
 	s.loadBlocks()
+	s.loadOwners()
 	go func() {
 		for range time.Tick(6 * time.Hour) {
 			s.rewriteHistory()
@@ -1889,6 +2150,8 @@ func main() {
 		mux.HandleFunc("/admin/api/history", s.handleAdminHistory)
 		mux.HandleFunc("/admin/api/block", s.handleAdminBlock)
 		mux.HandleFunc("/admin/api/unblock", s.handleAdminUnblock)
+		mux.HandleFunc("/admin/api/owners", s.handleAdminOwners)
+		mux.HandleFunc("/admin/api/owners/remove", s.handleAdminOwnerRemove)
 	}
 	if len(cfg.adminEmails) > 0 {
 		mux.HandleFunc("/admin/api/login/start", s.handleAdminLoginStart)

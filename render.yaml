@@ -38,6 +38,8 @@ services:
         sync: false            # permanent lagring av historik och spärrlista (Upstash Redis, se RENDER.md)
       - key: UPSTASH_REDIS_REST_TOKEN
         sync: false
+      - key: OWNER_MAP
+        sync: false            # valfritt: kopplar e-postdomäner till domäner de får skanna, t.ex. foretag.se=tjanst1.com,tjanst2.io
       - key: ADMIN_EMAILS
         sync: false            # administratörer som loggar in på /admin.html med e-postkod, kommaseparerade
       - key: ADMIN_TOKEN

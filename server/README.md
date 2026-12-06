@@ -38,6 +38,7 @@ Köra på Render: se [../RENDER.md](../RENDER.md).
 | `LOG_HOSTS` | `true` | `false` loggar inte värdnamn. |
 | `CONTACT` | tom | E-post som visas i `/.well-known/security.txt`. |
 | `EMAIL_POLICY` | `domain` | `domain`: e-postadressen måste tillhöra webbplatsens domän (starkare ägarbevis). `any`: vilken adress som helst (bara identifiering, inte ägarbevis). |
+| `OWNER_MAP` | tom | Kopplar e-postdomäner till domäner de får skanna trots att adressen inte är på domänen. Format: `foretag.se=tjanst1.com,tjanst2.io;annat.se=x.org`. Kan även hanteras på admin-sidan (fliken Godkända kopplingar). |
 | `BREVO_API_KEY`, `MAIL_FROM` | (krävs i läge `email`) | API-nyckel och verifierad avsändaradress hos Brevo. `MAIL_FROM_NAME` anger avsändarnamn. |
 | `MAIL_PROVIDER` | tom | `log` skriver koden i loggen i stället för att skicka e-post. **Endast för test.** |
 | `MAIL_DAILY_CAP` | `200` | Högsta antal e-postmeddelanden per dygn. |
@@ -54,6 +55,10 @@ Köra på Render: se [../RENDER.md](../RENDER.md).
 1. Användaren anger namn och e-postadress. Servern skickar en sexsiffrig engångskod via Brevos HTTPS-API.
 2. Användaren anger koden (gäller 15 minuter, högst fem försök) och får en signerad sessionstoken som gäller 30 minuter för just det värdnamnet.
 3. Token skickas med skanningen. Inget lagras i en databas. Koden och väntande verifieringar finns bara i serverns minne.
+
+**Domäner utan egna e-postadresser:** om ett företag äger flera webbplatser eller SaaS-tjänster utan e-post på domänen kan en administratör koppla företagets e-postdomän till de domänerna (admin-sidan, fliken Godkända kopplingar, eller `OWNER_MAP`). Personer med en adress på `foretag.se` får då skanna `tjanst1.com` och `tjanst2.io`.
+
+**IP-adresser vid skanning:** skannern använder en IPv4-adress om webbplatsen har någon, och IPv6 bara om det är det enda som finns. Om en adress inte går att ansluta till provas nästa. Den adress som användes visas i resultatet.
 
 **Viktigt om vad det bevisar:** e-postverifieringen visar att användaren kontrollerar adressen och gör användaren spårbar. Med `EMAIL_POLICY=domain` måste adressen dessutom tillhöra webbplatsens domän, vilket är ett rimligt ägarbevis. Med `any` bevisas inte att användaren äger webbplatsen, så den inställningen bör bara användas efter juridisk bedömning.
 

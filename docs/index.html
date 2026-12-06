@@ -61,6 +61,10 @@ button:disabled{opacity:.6;cursor:progress}
 .f a{color:var(--accent)}
 .lang{display:flex;gap:6px;justify-content:flex-end;margin:0 0 8px}
 .lang button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:700}
+.steps{margin:4px 0 8px;color:var(--muted);font-size:.92rem}.steps b{color:var(--ink)}
+.fld label{display:block;font-weight:700;margin:0 0 4px}.fld .inp{width:100%}
+dialog{border:1px solid var(--line);border-radius:12px;padding:20px;max-width:460px;width:calc(100% - 32px);background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
 .inp{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 .f a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 </style>
@@ -83,16 +87,14 @@ button:disabled{opacity:.6;cursor:progress}
   <p class="row" style="margin:8px 0 0"><label><input type="checkbox" id="pqc" checked> Testa även post-kvantkryptografi (PQC) <span class="note">– kräver OpenSSL 3.5 eller senare på din dator</span></label></p>
   <div id="apiBox" hidden>
     <p style="margin:8px 0 0"><label><input type="checkbox" id="consent"> Jag äger webbplatsen eller har tillstånd att skanna den, och godkänner <a href="/villkor.html" data-en="/terms.html" target="_blank" rel="noopener">villkoren</a>.</label></p>
-    <div id="mailBox" hidden class="card" style="margin:10px 0 0"><b>Bekräfta med e-post</b>
+    <div id="mailBox" hidden class="card" style="margin:10px 0 0">
+      <h2 style="font-size:1.05rem">Bekräfta med e-post</h2>
+      <p class="steps"><b>1. Namn och e-post</b> <span aria-hidden="true">→</span> <span>2. Kod</span></p>
       <p class="note" id="mailHint"></p>
-      <div id="mailStep1" class="row">
-        <input id="mName" class="inp" type="text" autocomplete="name" placeholder="Ditt namn" aria-label="Ditt namn" maxlength="100" style="flex:1 1 160px">
-        <input id="mEmail" class="inp" type="email" autocomplete="email" placeholder="namn@example.org" aria-label="Din e-postadress" maxlength="254" style="flex:1 1 220px">
+      <div id="mailStep1" class="row" style="align-items:flex-end;margin-top:8px">
+        <div class="fld" style="flex:1 1 160px"><label for="mName">Namn</label><input id="mName" class="inp" type="text" autocomplete="name" placeholder="Ditt namn" maxlength="100"></div>
+        <div class="fld" style="flex:1 1 220px"><label for="mEmail">E-postadress</label><input id="mEmail" class="inp" type="email" autocomplete="email" placeholder="namn@example.org" maxlength="254"></div>
         <button class="primary" id="mSend">Skicka kod</button>
-      </div>
-      <div id="mailStep2" class="row" hidden style="margin-top:8px">
-        <input id="mCode" class="inp" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6-siffrig kod" aria-label="Kod från e-post" maxlength="6" style="width:150px">
-        <button class="primary" id="mConfirm">Verifiera och skanna</button>
       </div></div>
   </div>
   <p class="note" id="scanNote"></p>
@@ -117,6 +119,18 @@ button:disabled{opacity:.6;cursor:progress}
   <div class="tabs" role="tablist" id="tabs"></div>
   <div id="view"></div>
 </section>
+<dialog id="codeDialog" aria-labelledby="dlgTitle">
+  <h2 id="dlgTitle" style="font-size:1.1rem;margin:0 0 6px">Ange koden</h2>
+  <p class="steps"><span>1. Namn och e-post</span> <span aria-hidden="true">→</span> <b>2. Kod</b></p>
+  <p>Vi har skickat en sexsiffrig kod till <b id="dlgMail"></b>. Den gäller i 15 minuter. Kolla även skräpposten.</p>
+  <div class="fld"><label for="mCode">Kod från e-post</label><input id="mCode" class="inp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 siffror"></div>
+  <div id="dlgStatus" class="status" role="status" aria-live="polite" hidden></div>
+  <div class="row" style="margin-top:14px">
+    <button class="primary" id="mConfirm">Verifiera och skanna</button>
+    <button type="button" id="mResend">Skicka koden igen</button>
+    <button type="button" id="mBack">Ändra e-postadress</button>
+  </div>
+</dialog>
 <footer class="note" style="margin-top:24px">CBOM-analys, testversion. Analysen sker lokalt i webbläsaren och inga uppgifter skickas vidare. Bedömningarna är vägledning och inga garantier eller juridiska krav. Skanna endast system du har tillstånd att testa.</footer>
 </main>
 
@@ -229,6 +243,11 @@ const EN={
 "Till admin":"To admin","Logga ut admin":"Sign out admin",
 "Admin-sessionen har gått ut. Logga in som admin igen, eller bekräfta med e-post.":"The admin session has expired. Sign in as admin again, or confirm by email.",
 "Du är utloggad som admin.":"You are signed out as admin.",
+"E-postadress":"Email address","1. Namn och e-post":"1. Name and email","2. Kod":"2. Code","Ange koden":"Enter the code",
+"Vi har skickat en sexsiffrig kod till":"We have sent a six-digit code to",
+". Den gäller i 15 minuter. Kolla även skräpposten.":". It is valid for 15 minutes. Also check your spam folder.",
+"6 siffror":"6 digits","Skicka koden igen":"Send the code again","Ändra e-postadress":"Change email address",
+"Ny kod skickad. Kolla även skräpposten.":"New code sent. Also check your spam folder.","Skannad IP":"Scanned IP",
 /* serverns svar */
 "För många anrop. Försök igen senare.":"Too many requests. Please try again later.",
 "Använd POST.":"Use POST.","Otillåtet ursprung.":"Origin not allowed.","Ogiltig begäran.":"Invalid request.",
@@ -274,9 +293,10 @@ const ENX=[
  [/^Verifieringen misslyckades: (.*)$/,"Verification failed: $1"],
  [/^Skanningen misslyckades: (.*)$/,"The scan failed: $1"],
  [/^✓ (.*) är skannad \((.*)\)\. Resultatet visas nedan\.$/,"✓ $1 has been scanned ($2). The results are shown below."],
- [/^E-postadressen måste tillhöra webbplatsens domän, till exempel namn@(.*)\.$/,"The email address must belong to the website’s domain, for example name@$1."],
+ [/^E-postadressen måste tillhöra webbplatsens domän, till exempel namn@(\S+?)\.(?: Äger ni webbplatsen men saknar e-post på domänen\? Kontakta (\S+)\.)?$/,m=>"The email address must belong to the website’s domain, for example name@"+m[1]+"."+(m[2]?" If you own the website but have no email on the domain, contact "+m[2]+".":"")],
  [/^Webbplatsen skannades nyss\. Försök igen om (\d+) minuter\.$/,"The website was scanned recently. Try again in $1 minutes."],
  [/^namn@(.+)$/,"name@$1"],
+ [/^Skicka koden igen \((\d+) s\)$/,"Send the code again ($1 s)"],
  [/^Fel (\d+)$/,"Error $1"],
  [/^(Använd en e-postadress på webbplatsens domän, till exempel namn@(\S+)\. )?Vi skickar en engångskod till adressen\. Ditt namn och din adress sparas i vår logg så att vi kan svara om webbplatsens ägare frågar vem som skannat\.$/,m=>(m[2]?"Use an email address on the website’s domain, for example name@"+m[2]+". ":"")+"We will send a one-time code to the address. Your name and address are stored in our log so that we can answer if the website’s owner asks who scanned it."],
  [/^([^;]+(?:; [^;]+)+)$/,m=>m[1].split("; ").map(trCore).join("; ")],
@@ -419,7 +439,7 @@ function parseBom(bom,src){
       cert={subject:cp.subjectName,issuer:cp.issuerName,from:cp.notValidBefore||"",to:cp.notValidAfter||"",sig:sig.name||"okänd",key:ka.name||"okänd",bits:kp.size,qv:P(ka,"cbom-scan:quantum-vulnerable")==="true"};
     }
     const tls=(P(h,"cbom-scan:tls-versions")||"").split(",").filter(Boolean);
-    const e={id:src+"|"+h.name,name:h.name,src,tls,legacy:P(h,"cbom-scan:legacy-tls")==="true"||tls.some(v=>v<"1.2"),pqc:P(h,"cbom-scan:pqc-hybrid-kex")||"not-tested",protos,cert,algos:rs.filter(c=>at(c)==="algorithm"),raw:[h,...rs]};
+    const e={id:src+"|"+h.name,name:h.name,src,tls,legacy:P(h,"cbom-scan:legacy-tls")==="true"||tls.some(v=>v<"1.2"),pqc:P(h,"cbom-scan:pqc-hybrid-kex")||"not-tested",ip:P(h,"cbom-scan:ip")||"",ipv:P(h,"cbom-scan:ip-version")||"",protos,cert,algos:rs.filter(c=>at(c)==="algorithm"),raw:[h,...rs]};
     assess(e);return e;
   });
 }
@@ -479,10 +499,15 @@ try{fetch("/api/config").then(r=>r.ok?r.json():null).then(j=>{
   $("#scanNote").textContent=j.mode==="email"?"Skanningen körs på vår server. Innan en skanning bekräftar du ditt namn och din e-postadress med en engångskod. Port 443 skannas.":"Skanningen körs på vår server. Skanna bara webbplatser du äger eller har tillstånd att testa. Port 443 skannas.";
   document.querySelector("footer").insertAdjacentHTML("beforeend",' <a href="/villkor.html" data-en="/terms.html">Villkor</a> · <a href="/integritet.html" data-en="/privacy.html">Integritet</a> · <a href="/om-skannern.html" data-en="/about-scanner.html">Om skannern</a>');fixLinks();trNode(document.querySelector("footer"));trNode($("#scanNote"));
 }).catch(()=>{})}catch(e){}
+function dmsg(t,k){show($("#dlgStatus"),t,k)}
+let RS=null;
+function startResend(){const b=$("#mResend");let n=30;b.disabled=true;clearInterval(RS);b.textContent=tr("Skicka koden igen ("+n+" s)");RS=setInterval(()=>{n--;if(n<=0){clearInterval(RS);b.disabled=false;b.textContent=tr("Skicka koden igen")}else b.textContent=tr("Skicka koden igen ("+n+" s)")},1000)}
+function openDlg(email){const d=$("#codeDialog");$("#dlgMail").textContent=email;$("#mCode").value="";dmsg("");if(typeof d.showModal==="function"){if(!d.open)d.showModal()}else d.setAttribute("open","");setTimeout(()=>$("#mCode").focus(),50);startResend()}
+function closeDlg(){const d=$("#codeDialog");clearInterval(RS);if(typeof d.close==="function"){if(d.open)d.close()}else d.removeAttribute("open")}
 let LASTMAIL="";
 function showMail(h){
   if(LASTMAIL!==h){$("#mEmail").value="";$("#mCode").value="";LASTMAIL=h}
-  $("#mailBox").hidden=false;$("#mailStep1").hidden=false;$("#mailStep2").hidden=true;
+  $("#mailBox").hidden=false;closeDlg();
   $("#mEmail").dataset.svplaceholder="namn@"+h;
   $("#mailHint").textContent=(API&&API.email_policy==="domain"?"Använd en e-postadress på webbplatsens domän, till exempel namn@"+h+". ":"")+"Vi skickar en engångskod till adressen. Ditt namn och din adress sparas i vår logg så att vi kan svara om webbplatsens ägare frågar vem som skannat.";
   trNode($("#mailBox"));$("#mName").focus();
@@ -507,52 +532,45 @@ async function apiScan(){
   }catch(err){smsg("Skanningen misslyckades: "+err.message,true)}
   finally{setBusy(false)}
 }
-$("#mSend").onclick=async()=>{
+async function startVerify(){
+  return post("/api/verify/start",{host:PEND.host,name:$("#mName").value.trim(),email:$("#mEmail").value.trim(),consent:$("#consent").checked,lang:LANG});
+}
+async function sendCode(){
   if(!PEND)return;
-  const name=$("#mName").value.trim(),email=$("#mEmail").value.trim();
-  if(!name||!email){smsg("Fyll i namn och e-postadress.",true);return}
+  if(!$("#mName").value.trim()||!$("#mEmail").value.trim()){smsg("Fyll i namn och e-postadress.",true);return}
   $("#mSend").disabled=true;smsg("Skickar kod …","busy");
   try{
-    const res=await post("/api/verify/start",{host:PEND.host,name,email,consent:$("#consent").checked,lang:LANG});
+    const res=await startVerify();
     if(!res.ok){smsg(res.j.error||("Fel "+res.status),true);return}
-    PEND.id=res.j.id;$("#mailStep2").hidden=false;smsg("Vi har skickat en kod till "+email+". Den gäller i 15 minuter. Kolla även skräpposten.","ok");$("#mCode").focus();
+    PEND.id=res.j.id;smsg("");openDlg($("#mEmail").value.trim());
   }catch(err){smsg("Kunde inte skicka koden: "+err.message,true)}
   finally{$("#mSend").disabled=false}
+}
+$("#mSend").onclick=sendCode;
+$("#mEmail").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendCode()}});
+$("#mResend").onclick=async()=>{
+  if(!PEND)return;
+  $("#mResend").disabled=true;dmsg("Skickar kod …","busy");
+  try{
+    const res=await startVerify();
+    if(!res.ok){dmsg(res.j.error||("Fel "+res.status),true);$("#mResend").disabled=false;return}
+    PEND.id=res.j.id;dmsg("Ny kod skickad. Kolla även skräpposten.","ok");startResend();
+  }catch(err){dmsg("Kunde inte skicka koden: "+err.message,true);$("#mResend").disabled=false}
 };
+$("#mBack").onclick=()=>{closeDlg();$("#mEmail").focus()};
 $("#mConfirm").onclick=async()=>{
   if(!PEND||!PEND.id)return;
   const code=$("#mCode").value.trim();
-  if(!/^\d{6}$/.test(code)){smsg("Ange den 6-siffriga koden.",true);return}
-  $("#mConfirm").disabled=true;smsg("Verifierar koden …","busy");
+  if(!/^\d{6}$/.test(code)){dmsg("Ange den 6-siffriga koden.",true);$("#mCode").focus();return}
+  $("#mConfirm").disabled=true;dmsg("Verifierar koden …","busy");
   try{
     const res=await post("/api/verify/confirm",{id:PEND.id,code});
-    if(!res.ok){smsg(res.j.error||("Fel "+res.status),true);return}
-    SESS[PEND.host]=res.j.token;$("#mailBox").hidden=true;$("#mCode").value="";PEND=null;
+    if(!res.ok){dmsg(res.j.error||("Fel "+res.status),true);return}
+    SESS[PEND.host]=res.j.token;$("#mailBox").hidden=true;$("#mCode").value="";closeDlg();PEND=null;
     await apiScan();
-  }catch(err){smsg("Verifieringen misslyckades: "+err.message,true)}
+  }catch(err){dmsg("Verifieringen misslyckades: "+err.message,true)}
   finally{$("#mConfirm").disabled=false}
 };
-$("#scan").onclick=async()=>{
-  if(API){return apiScan()}
-  const t=normTarget($("#target").value);
-  if(!t){smsg("Ange ett värdnamn, till exempel example.org eller example.org:8443.",true);return}
-  const pq=$("#pqc").checked;
-  if(!LOCAL){
-    $("#cmdText").textContent='.\\Scan-Cbom.ps1 -Targets "'+t+'"'+(pq?" -ProbePqc":"")+" -OutFile cbom.json";
-    $("#cmd").hidden=false;smsg("Kör kommandot i PowerShell och läs sedan in cbom.json nedan.");return;
-  }
-  smsg("Skannar "+t+" …","busy");setBusy(true);
-  try{
-    const r=await fetch("/api/scan?target="+encodeURIComponent(t)+(pq?"&pqc=1":""));
-    const j=await r.json();if(!r.ok)throw Error(j.error||r.status);
-    const src="skanning "+t,old=eps.filter(e=>e.src===src);
-    boms=boms.filter(b=>!old.some(e=>(b.components||[]).includes(e.raw[0])));eps=eps.filter(e=>!old.includes(e));
-    const n=addBom(j,src);cur=eps[eps.length-1].id;tab="det";render();smsg("✓ "+t+" är skannad ("+n+"). Resultatet visas nedan.","ok");$("#view").scrollIntoView({behavior:"smooth",block:"start"});
-  }catch(err){smsg("Skanningen misslyckades: "+err.message,true)}
-  setBusy(false);
-};
-$("#copyCmd").onclick=()=>{const t=$("#cmdText").textContent;try{navigator.clipboard.writeText(t)}catch(e){}$("#copyCmd").textContent="Kopierat"};
-
 $("#target").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#scan").click()}});
 $("#mCode").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#mConfirm").click()}});
 
@@ -591,7 +609,7 @@ function vDet(){
   <div class="card"><h2>Rådata</h2><div class="wrap"><table><tbody>
   <tr><th>TLS-versioner</th><td>${e.protos.map(p=>"TLS "+esc(p.v)+" ("+esc(p.cipher)+")").join("<br>")||"Ingen"}</td></tr>
   ${c?`<tr><th>Subject</th><td>${esc(c.subject)}</td></tr><tr><th>Utfärdare</th><td>${esc(c.issuer)}</td></tr><tr><th>Giltigt</th><td>${esc(c.from.slice(0,10))} till ${esc(c.to.slice(0,10))}</td></tr><tr><th>Nyckel</th><td>${esc(c.key)}${c.bits?", "+c.bits+" bit":""}</td></tr><tr><th>Signatur</th><td>${esc(c.sig)}</td></tr>`:"<tr><th>Certifikat</th><td>Saknas i skanningen</td></tr>"}
-  <tr><th>PQC (cbom-scan:pqc-hybrid-kex)</th><td>${esc(e.pqc)}</td></tr></tbody></table></div>
+  ${e.ip?`<tr><th>Skannad IP</th><td>${esc(e.ip)} (${esc(e.ipv)})</td></tr>`:""}<tr><th>PQC (cbom-scan:pqc-hybrid-kex)</th><td>${esc(e.pqc)}</td></tr></tbody></table></div>
   ${algo?`<h2 style="margin-top:16px">Algoritmer</h2><div class="wrap"><table><thead><tr><th>Namn</th><th>Primitive</th><th>OID</th><th>Kvantsårbar</th></tr></thead><tbody>${algo}</tbody></table></div>`:""}
   <details style="margin-top:16px"><summary>Visa CycloneDX-JSON för denna endpoint</summary><pre>${esc(JSON.stringify(e.raw,null,2))}</pre></details></div>`;
 }
