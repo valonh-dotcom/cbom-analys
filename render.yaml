@@ -11,7 +11,7 @@ services:
       - key: MODE
         value: email           # e-postverifiering. open = ingen verifiering (först efter juridisk granskning)
       - key: EMAIL_POLICY
-        value: domain          # domain: adressen måste tillhöra webbplatsens domän. any: vilken adress som helst
+        value: domain          # domain: adressen måste tillhöra webbplatsens domän. Skriv all (eller alla) för att slå av kontrollen mellan e-postadress och domän
       - key: VERIFY_SECRET
         generateValue: true    # skapas en gång av Render, signerar sessioner och hashar IP
       - key: BREVO_API_KEY
@@ -27,7 +27,7 @@ services:
       - key: BLOCKLIST
         sync: false            # valfritt: spärrade domäner, kommaseparerade
       - key: LOG_HOSTS
-        value: "true"
+        value: "false"         # true loggar domännamn i standardloggen (de finns alltid i historiken)
       - key: LOG_IDENTITY
         value: "true"          # loggar namn och e-post för spårbarhet. Se integritetspolicyn.
       - key: LOG_IP

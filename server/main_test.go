@@ -308,3 +308,37 @@ func TestEmailAllowedWithOwnerMap(t *testing.T) {
 		}
 	}
 }
+
+func TestCleanDomain(t *testing.T) {
+	cases := map[string]string{
+		"techstage.se":              "techstage.se",
+		"@techstage.se":             "techstage.se",
+		"info@Techstage.se":         "techstage.se",
+		"mailto:info@techstage.se":  "techstage.se",
+		"https://www.techstage.se/": "www.techstage.se",
+		"  example.org:8443/path ":  "example.org",
+		"Example.ORG.":              "example.org",
+	}
+	for in, want := range cases {
+		if got := cleanDomain(in); got != want {
+			t.Errorf("cleanDomain(%q)=%q, ville ha %q", in, got, want)
+		}
+	}
+}
+
+func TestGDPRMatch(t *testing.T) {
+	s := newTestServer()
+	e := histEntry{Event: "scan", Host: "www.a.org", Email: "Anna@x.se", IP: s.hashIP("1.2.3.4")}
+	if !(gdprFilter{email: "anna@x.se"}).match(e, nil) {
+		t.Fatal("e-post ska matcha oavsett versaler")
+	}
+	if !(gdprFilter{ip: "1.2.3.4"}).match(e, s.ipCandidates("1.2.3.4")) {
+		t.Fatal("klartext-IP ska matcha hashad lagring")
+	}
+	if !(gdprFilter{host: "a.org"}).match(e, nil) || (gdprFilter{host: "b.org"}).match(e, nil) {
+		t.Fatal("domänfiltret ska matcha underdomäner men inte andra domäner")
+	}
+	if (gdprFilter{email: "anna@x.se"}).match(histEntry{Event: "admin", Email: "anna@x.se"}, nil) {
+		t.Fatal("adminloggen ska inte raderas via dataskyddsfunktionen")
+	}
+}

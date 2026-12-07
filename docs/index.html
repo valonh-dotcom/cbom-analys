@@ -248,6 +248,25 @@ const EN={
 ". Den gäller i 15 minuter. Kolla även skräpposten.":". It is valid for 15 minutes. Also check your spam folder.",
 "6 siffror":"6 digits","Skicka koden igen":"Send the code again","Ändra e-postadress":"Change email address",
 "Ny kod skickad. Kolla även skräpposten.":"New code sent. Also check your spam folder.","Skannad IP":"Scanned IP",
+"Svensk och europeisk vägledning:":"Swedish and European guidance:",
+"EU:s färdplan för PQC":"EU PQC roadmap","EU-rekommendation 2024/1101":"EU Recommendation 2024/1101",
+"NCSC (Sverige): kvantsäker kryptografi":"NCSC (Sweden): quantum-safe cryptography",
+"Inera/RIVTA Anvisning kryptering (ARK_0036)":"Inera/RIVTA encryption guideline (ARK_0036)","BSI TR-02102 (Tyskland)":"BSI TR-02102 (Germany)",
+"Cipher suites utan perfect forward secrecy":"Cipher suites without perfect forward secrecy",
+"Om serverns privata nyckel läcker kan tidigare inspelad trafik dekrypteras i efterhand.":"If the server’s private key leaks, previously recorded traffic can be decrypted afterwards.",
+"Ta bort suiter utan ECDHE eller DHE (till exempel de som börjar på TLS_RSA_WITH_) och använd bara suiter med perfect forward secrecy.":"Remove suites without ECDHE or DHE (for example those starting with TLS_RSA_WITH_) and only use suites with perfect forward secrecy.",
+"Ineras Anvisning kryptering (ARK_0036 v3.4, avsnitt 5.2 och 5.8.3): TLS 1.0, 1.1 och SSL ska inte användas. TLS 1.2 ska vara aktiverat och TLS 1.3 om det är tekniskt möjligt. Huvudregeln är att stänga av så många äldre protokoll som möjligt. BSI TR-02102-2 rekommenderar också bara TLS 1.2 och 1.3.":"Inera’s encryption guideline (ARK_0036 v3.4, sections 5.2 and 5.8.3): TLS 1.0, 1.1 and SSL must not be used. TLS 1.2 should be enabled, and TLS 1.3 where technically possible. The main rule is to switch off as many older protocols as possible. BSI TR-02102-2 also recommends only TLS 1.2 and 1.3.",
+"Ineras Anvisning kryptering (avsnitt 5.2): TLS 1.3 är rekommenderat och ska aktiveras när det är tekniskt möjligt. TLS 1.2 är acceptabelt. BSI TR-02102-2 prioriterar TLS 1.3.":"Inera’s encryption guideline (section 5.2): TLS 1.3 is recommended and should be enabled where technically possible. TLS 1.2 is acceptable. BSI TR-02102-2 prioritises TLS 1.3.",
+"Ineras Anvisning kryptering (avsnitt 5.7.4): använd AES-GCM eller ChaCha20-Poly1305. RC4, 3DES, IDEA och DES är inte godkända. Begränsa servern till ett urval av godkända cipher suites.":"Inera’s encryption guideline (section 5.7.4): use AES-GCM or ChaCha20-Poly1305. RC4, 3DES, IDEA and DES are not approved. Limit the server to a selection of approved cipher suites.",
+"Ineras Anvisning kryptering (avsnitt 5.7.4): GCM är den rekommenderade formen. CBC bör användas med stor tvekan eftersom det är känsligt för padding oracle-attacker, och ligger på gul nivå som kräver en avvecklingsplan.":"Inera’s encryption guideline (section 5.7.4): GCM is the recommended mode. CBC should be used with great hesitation because it is vulnerable to padding oracle attacks, and is at the yellow level, which requires a phase-out plan.",
+"Ineras Anvisning kryptering (avsnitt 5.7.3 och 5.7.4): endast cipher suites med perfect forward secrecy rekommenderas, och GCM-suiter utan PFS ska avvecklas.":"Inera’s encryption guideline (sections 5.7.3 and 5.7.4): only cipher suites with perfect forward secrecy are recommended, and GCM suites without PFS should be phased out.",
+"BSI TR-02102-1 och -2 anger rekommenderade nyckellängder. Ineras anvisning hänvisar till FMV:s Scheme Crypto Policy och BlueKrypt för val av algoritmer och nyckellängder.":"BSI TR-02102-1 and -2 specify recommended key lengths. Inera’s guideline refers to FMV’s Scheme Crypto Policy and BlueKrypt for the choice of algorithms and key lengths.",
+"BSI TR-02102-1 och -2 anger rekommenderade kurvor och nyckellängder. Ineras anvisning hänvisar till FMV:s Scheme Crypto Policy och BlueKrypt.":"BSI TR-02102-1 and -2 specify recommended curves and key lengths. Inera’s guideline refers to FMV’s Scheme Crypto Policy and BlueKrypt.",
+"Ineras Anvisning kryptering: SHA-1 klassas som röd nivå och är inte acceptabelt.":"Inera’s encryption guideline: SHA-1 is classed at the red level and is not acceptable.",
+"EU:s färdplan för övergången till kvantsäker kryptografi (juni 2025): påbörja övergången senast i slutet av 2026, skydda högriskanvändning senast 2030 och så många system som möjligt senast 2035. Sveriges NCSC rekommenderar att övergången är klar senast 2035, och för särskilt skyddsvärda verksamheter 2030, och att man inventerar sina kryptografiska tillgångar (CBOM).":"The EU roadmap for the transition to post-quantum cryptography (June 2025): begin the transition by the end of 2026, protect high-risk use cases by 2030 and as many systems as practicable by 2035. Sweden’s NCSC recommends completing the transition by 2035, and by 2030 for particularly protected operations, and inventorying cryptographic assets (CBOM).",
+"EU:s färdplan (2025) och NCSC:s nationella rekommendationer (2026): påbörja övergången till kvantsäker kryptografi nu, med nyckelutbyte först, och inventera kryptografin. Hybrid X25519MLKEM768 i TLS 1.3 är ett konkret första steg.":"The EU roadmap (2025) and NCSC’s national recommendations (2026): start the transition to quantum-safe cryptography now, with key exchange first, and inventory your cryptography. Hybrid X25519MLKEM768 in TLS 1.3 is a concrete first step.",
+"NCSC (Sverige) rekommenderar att verksamheter inventerar sina kryptografiska tillgångar och planerar övergången till kvantsäker kryptografi.":"NCSC (Sweden) recommends that organisations inventory their cryptographic assets and plan the transition to quantum-safe cryptography.",
+
 /* serverns svar */
 "För många anrop. Försök igen senare.":"Too many requests. Please try again later.",
 "Använd POST.":"Use POST.","Otillåtet ursprung.":"Origin not allowed.","Ogiltig begäran.":"Invalid request.",
@@ -292,7 +311,7 @@ const ENX=[
  [/^Kunde inte skicka koden: (.*)$/,"Could not send the code: $1"],
  [/^Verifieringen misslyckades: (.*)$/,"Verification failed: $1"],
  [/^Skanningen misslyckades: (.*)$/,"The scan failed: $1"],
- [/^✓ (.*) är skannad \((.*)\)\. Resultatet visas nedan\.$/,"✓ $1 has been scanned ($2). The results are shown below."],
+ [/^(.*) är skannad \((.*)\)\. Resultatet visas nedan\.$/,"$1 has been scanned ($2). The results are shown below."],
  [/^E-postadressen måste tillhöra webbplatsens domän, till exempel namn@(\S+?)\.(?: Äger ni webbplatsen men saknar e-post på domänen\? Kontakta (\S+)\.)?$/,m=>"The email address must belong to the website’s domain, for example name@"+m[1]+"."+(m[2]?" If you own the website but have no email on the domain, contact "+m[2]+".":"")],
  [/^Webbplatsen skannades nyss\. Försök igen om (\d+) minuter\.$/,"The website was scanned recently. Try again in $1 minutes."],
  [/^namn@(.+)$/,"name@$1"],
@@ -364,7 +383,12 @@ const REF={
  sp80057:{t:"NIST SP 800-57 Part 1 Rev. 5",u:"https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final"},
  fips203:{t:"NIST FIPS 203 (ML-KEM)",u:"https://csrc.nist.gov/pubs/fips/203/final"},
  fips204:{t:"NIST FIPS 204 (ML-DSA)",u:"https://csrc.nist.gov/pubs/fips/204/final"},
- ir8547:{t:"NIST IR 8547",u:"https://csrc.nist.gov/pubs/ir/8547/final"}
+ ir8547:{t:"NIST IR 8547",u:"https://csrc.nist.gov/pubs/ir/8547/final"},
+ rivta:{t:"Inera/RIVTA Anvisning kryptering (ARK_0036)",u:"https://rivta.se/documents/ARK_0036/Anvisning_kryptering_v3.4.pdf"},
+ bsi:{t:"BSI TR-02102 (Tyskland)",u:"https://bsi.bund.de/dok/TR-02102-en"},
+ eupqc:{t:"EU:s färdplan för PQC",u:"https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography"},
+ eurec:{t:"EU-rekommendation 2024/1101",u:"https://eur-lex.europa.eu/eli/reco/2024/1101/oj"},
+ ncscse:{t:"NCSC (Sverige): kvantsäker kryptografi",u:"https://www.ncsc.se/sv/aktuellt/oka-takten-i-overgangen-till-kvantsaker-kryptografi/"}
 };
 const META={
  "Ingen TLS-förhandling lyckades":{r:"Kontrollera att tjänsten är igång, att porten är rätt och att brandväggen släpper igenom skannern. Verifiera sedan med openssl s_client eller en annan skanner.",k:[]},
@@ -384,7 +408,21 @@ const META={
  "Hybrid PQC saknas":{r:"Aktivera hybrid X25519MLKEM768 (kräver TLS 1.3 och OpenSSL 3.5 eller senare, eller motsvarande i er proxy). Prioritera tjänster som skyddar data med lång sekretess.",k:["fips203","ir8547"]},
  "PQC är inte testad":{r:"Skanna igen med PQC-testet påslaget (kräver OpenSSL 3.5 eller senare).",k:["ir8547"]}
 };
-const fHtml=x=>`<li class="f ${x.l}"><b>${LBL[x.l]}: ${esc(x.t)}</b><span>${esc(x.w)}</span>${x.r?`<span><strong>Rekommendation:</strong> ${esc(x.r)}</span>`:""}${x.k&&x.k.length?`<span>Referenser: ${x.k.map(k=>`<a href="${REF[k].u}" target="_blank" rel="noopener noreferrer">${esc(REF[k].t)}</a>`).join(" · ")}</span>`:""}</li>`;
+const GADD={
+ "Föråldrade TLS-versioner":{k:["rivta","bsi"],g:"Ineras Anvisning kryptering (ARK_0036 v3.4, avsnitt 5.2 och 5.8.3): TLS 1.0, 1.1 och SSL ska inte användas. TLS 1.2 ska vara aktiverat och TLS 1.3 om det är tekniskt möjligt. Huvudregeln är att stänga av så många äldre protokoll som möjligt. BSI TR-02102-2 rekommenderar också bara TLS 1.2 och 1.3."},
+ "TLS 1.3 saknas":{k:["rivta","bsi"],g:"Ineras Anvisning kryptering (avsnitt 5.2): TLS 1.3 är rekommenderat och ska aktiveras när det är tekniskt möjligt. TLS 1.2 är acceptabelt. BSI TR-02102-2 prioriterar TLS 1.3."},
+ "Svag cipher suite":{k:["rivta","bsi"],g:"Ineras Anvisning kryptering (avsnitt 5.7.4): använd AES-GCM eller ChaCha20-Poly1305. RC4, 3DES, IDEA och DES är inte godkända. Begränsa servern till ett urval av godkända cipher suites."},
+ "CBC-baserad cipher suite":{k:["rivta","bsi"],g:"Ineras Anvisning kryptering (avsnitt 5.7.4): GCM är den rekommenderade formen. CBC bör användas med stor tvekan eftersom det är känsligt för padding oracle-attacker, och ligger på gul nivå som kräver en avvecklingsplan."},
+ "Cipher suites utan perfect forward secrecy":{k:["rivta","rfc9325","bsi","sp80052"],r:"Ta bort suiter utan ECDHE eller DHE (till exempel de som börjar på TLS_RSA_WITH_) och använd bara suiter med perfect forward secrecy.",g:"Ineras Anvisning kryptering (avsnitt 5.7.3 och 5.7.4): endast cipher suites med perfect forward secrecy rekommenderas, och GCM-suiter utan PFS ska avvecklas."},
+ "För kort RSA-nyckel":{k:["bsi"],g:"BSI TR-02102-1 och -2 anger rekommenderade nyckellängder. Ineras anvisning hänvisar till FMV:s Scheme Crypto Policy och BlueKrypt för val av algoritmer och nyckellängder."},
+ "För kort EC-nyckel":{k:["bsi"],g:"BSI TR-02102-1 och -2 anger rekommenderade kurvor och nyckellängder. Ineras anvisning hänvisar till FMV:s Scheme Crypto Policy och BlueKrypt."},
+ "Svag signaturalgoritm":{k:["rivta"],g:"Ineras Anvisning kryptering: SHA-1 klassas som röd nivå och är inte acceptabelt."},
+ "Kvantsårbar certifikatnyckel":{k:["eupqc","ncscse"],g:"EU:s färdplan för övergången till kvantsäker kryptografi (juni 2025): påbörja övergången senast i slutet av 2026, skydda högriskanvändning senast 2030 och så många system som möjligt senast 2035. Sveriges NCSC rekommenderar att övergången är klar senast 2035, och för särskilt skyddsvärda verksamheter 2030, och att man inventerar sina kryptografiska tillgångar (CBOM)."},
+ "Hybrid PQC saknas":{k:["eupqc","ncscse"],g:"EU:s färdplan (2025) och NCSC:s nationella rekommendationer (2026): påbörja övergången till kvantsäker kryptografi nu, med nyckelutbyte först, och inventera kryptografin. Hybrid X25519MLKEM768 i TLS 1.3 är ett konkret första steg."},
+ "PQC är inte testad":{k:["eupqc","ncscse"],g:"NCSC (Sverige) rekommenderar att verksamheter inventerar sina kryptografiska tillgångar och planerar övergången till kvantsäker kryptografi."}
+};
+for(const key in GADD){const m=META[key]||(META[key]={});const a=GADD[key];m.g=a.g;if(!m.r&&a.r)m.r=a.r;m.k=(m.k||[]).concat(a.k.filter(x=>!(m.k||[]).includes(x)))}
+const fHtml=x=>`<li class="f ${x.l}"><b>${LBL[x.l]}: ${esc(x.t)}</b><span>${esc(x.w)}</span>${x.r?`<span><strong>Rekommendation:</strong> ${esc(x.r)}</span>`:""}${x.g?`<span><strong>Svensk och europeisk vägledning:</strong> ${esc(x.g)}</span>`:""}${x.k&&x.k.length?`<span>Referenser: ${x.k.map(k=>`<a href="${REF[k].u}" target="_blank" rel="noopener noreferrer">${esc(REF[k].t)}</a>`).join(" · ")}</span>`:""}</li>`;
 const xrefs=e=>{const r=[...new Set(e.f.filter(x=>x.l!=="ok").flatMap(x=>x.k||[]))].map(k=>({type:"documentation",url:REF[k].u,comment:REF[k].t}));return r.length?r:undefined};
 
 /* ---------- Bedömning ---------- */
@@ -398,6 +436,7 @@ function assess(e){
     const ci=[...new Set(e.protos.map(p=>p.cipher))].join(" ");
     if(/RC4|3DES|NULL|EXPORT|MD5/i.test(ci)) add("bad","Svag cipher suite","Minst en förhandlad suite använder en algoritm som anses bruten eller för svag.");
     else if(/CBC/i.test(ci)) add("warn","CBC-baserad cipher suite","CBC-suiter är känsliga för padding-attacker. Föredra AEAD som AES-GCM eller ChaCha20.");
+    if(/TLS_RSA_WITH_|TLS_ECDH_(RSA|ECDSA)_|TLS_DH_(RSA|DSS)_/.test(ci)) add("warn","Cipher suites utan perfect forward secrecy","Om serverns privata nyckel läcker kan tidigare inspelad trafik dekrypteras i efterhand.");
   }
   const c=e.cert;
   if(c){
@@ -415,7 +454,7 @@ function assess(e){
   if(e.pqc==="supported") add("ok","Hybrid PQC stöds (X25519MLKEM768)","Trafiken skyddas även mot att spelas in nu och dekrypteras senare.");
   else if(e.pqc==="not-supported") add("warn","Hybrid PQC saknas","Trafik kan spelas in idag och dekrypteras när kvantdatorer finns (harvest now, decrypt later).");
   else add("warn","PQC är inte testad","Kör Scan-Cbom.ps1 med -ProbePqc (kräver OpenSSL 3.5 eller senare) för att få en bedömning.");
-  f.forEach(x=>{const m=META[x.t.replace(/\s*\(.*\)$/,"")];if(m){x.r=m.r;x.k=m.k}});
+  f.forEach(x=>{const m=META[x.t.replace(/\s*\(.*\)$/,"")];if(m){x.r=m.r;x.k=m.k;x.g=m.g}});
   e.f=f;
   const n=l=>f.filter(x=>x.l===l).length;
   e.status=n("bad")?"bad":n("warn")?"warn":"ok";
@@ -528,7 +567,7 @@ async function apiScan(){
     }
     const j=res.j,src="skanning "+h,old=eps.filter(e=>e.src===src);
     boms=boms.filter(b=>!old.some(e=>(b.components||[]).includes(e.raw[0])));eps=eps.filter(e=>!old.includes(e));
-    const n=addBom(j,src);cur=eps[eps.length-1].id;tab="det";render();smsg("✓ "+h+" är skannad ("+n+"). Resultatet visas nedan.","ok");$("#view").scrollIntoView({behavior:"smooth",block:"start"});
+    const n=addBom(j,src);cur=eps[eps.length-1].id;tab="det";render();smsg(h+" är skannad ("+n+"). Resultatet visas nedan.","ok");$("#view").scrollIntoView({behavior:"smooth",block:"start"});
   }catch(err){smsg("Skanningen misslyckades: "+err.message,true)}
   finally{setBusy(false)}
 }
@@ -571,6 +610,27 @@ $("#mConfirm").onclick=async()=>{
   }catch(err){dmsg("Verifieringen misslyckades: "+err.message,true)}
   finally{$("#mConfirm").disabled=false}
 };
+$("#scan").onclick=async()=>{
+  if(API){return apiScan()}
+  const t=normTarget($("#target").value);
+  if(!t){smsg("Ange ett värdnamn, till exempel example.org eller example.org:8443.",true);return}
+  const pq=$("#pqc").checked;
+  if(!LOCAL){
+    $("#cmdText").textContent='.\\Scan-Cbom.ps1 -Targets "'+t+'"'+(pq?" -ProbePqc":"")+" -OutFile cbom.json";
+    $("#cmd").hidden=false;smsg("Kör kommandot i PowerShell och läs sedan in cbom.json nedan.");return;
+  }
+  smsg("Skannar "+t+" …","busy");setBusy(true);
+  try{
+    const r=await fetch("/api/scan?target="+encodeURIComponent(t)+(pq?"&pqc=1":""));
+    const j=await r.json();if(!r.ok)throw Error(j.error||r.status);
+    const src="skanning "+t,old=eps.filter(e=>e.src===src);
+    boms=boms.filter(b=>!old.some(e=>(b.components||[]).includes(e.raw[0])));eps=eps.filter(e=>!old.includes(e));
+    const n=addBom(j,src);cur=eps[eps.length-1].id;tab="det";render();
+    smsg(t+" är skannad ("+n+"). Resultatet visas nedan.","ok");$("#view").scrollIntoView({behavior:"smooth",block:"start"});
+  }catch(err){smsg("Skanningen misslyckades: "+err.message,true)}
+  setBusy(false);
+};
+$("#copyCmd").onclick=()=>{const t=$("#cmdText").textContent;try{navigator.clipboard.writeText(t)}catch(e){}$("#copyCmd").textContent=tr("Kopierat")};
 $("#target").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#scan").click()}});
 $("#mCode").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#mConfirm").click()}});
 

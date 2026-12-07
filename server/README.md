@@ -35,9 +35,9 @@ Köra på Render: se [../RENDER.md](../RENDER.md).
 | `BLOCKLIST` | tom | Spärrade domäner, kommaseparerade (fungerar utan disk). |
 | `ENABLE_WHOAMI` | tom | `true` visar `/api/whoami` med den klient-IP servern ser. Använd bara vid driftsättning. |
 | `BLOCKLIST_FILE` | tom | Fil med spärrade domäner (en per rad, gäller även underdomäner). Se `blocklist.example.txt`. |
-| `LOG_HOSTS` | `true` | `false` loggar inte värdnamn. |
+| `LOG_HOSTS` | `false` | `true` skriver domännamn i standardloggen (stdout). Domänen finns alltid i historiken. Standardloggen innehåller aldrig namn eller e-postadresser. |
 | `CONTACT` | tom | E-post som visas i `/.well-known/security.txt`. |
-| `EMAIL_POLICY` | `domain` | `domain`: e-postadressen måste tillhöra webbplatsens domän (starkare ägarbevis). `any`: vilken adress som helst (bara identifiering, inte ägarbevis). |
+| `EMAIL_POLICY` | `domain` | `domain`: e-postadressen måste tillhöra webbplatsens domän, eller vara kopplad till den (se `OWNER_MAP`). `all` (även `alla`/`any`): ingen koppling mellan e-postadress och domän krävs, och vem som helst som bekräftat en e-postadress och godkänt villkoren får skanna vilken publik webbplats som helst. Skanningarna loggas ändå. |
 | `OWNER_MAP` | tom | Kopplar e-postdomäner till domäner de får skanna trots att adressen inte är på domänen. Format: `foretag.se=tjanst1.com,tjanst2.io;annat.se=x.org`. Kan även hanteras på admin-sidan (fliken Godkända kopplingar). |
 | `BREVO_API_KEY`, `MAIL_FROM` | (krävs i läge `email`) | API-nyckel och verifierad avsändaradress hos Brevo. `MAIL_FROM_NAME` anger avsändarnamn. |
 | `MAIL_PROVIDER` | tom | `log` skriver koden i loggen i stället för att skicka e-post. **Endast för test.** |
@@ -72,6 +72,13 @@ Skydd mot missbruk av e-postutskicket: namnfältet tillåter bara bokstäver och
 - **Spärrlistan i admin:** visar alla spärrar och varifrån de kommer (Render-variabeln `BLOCKLIST`, fil eller admin). Spärrar som lagts till i admin kan hävas med knappen "Häv spärr". Spärrar från `BLOCKLIST` ändras i Render.
 - **Administratörer skannar utan begränsningar:** den som är inloggad som admin slipper e-postverifiering, domänkrav och väntetid, och kan skanna alla publika webbplatser. Skanningen loggas ändå (e-post, namn "admin", IP, tid). Spärrlistan och skyddet mot interna adresser gäller även admin.
 - **Varaktighet:** historik och spärrar som läggs till på admin-sidan finns bara kvar efter en omstart om `HISTORY_FILE` respektive `BLOCKLIST_FILE` pekar på en disk.
+
+## Dataskydd och radering (GDPR)
+
+- **Standardloggen** (stdout, hos hostingleverantören) innehåller inga namn eller e-postadresser: bara hashad IP, ett hashat id och resultatkoder.
+- **Historiken** (Upstash, fil eller minne) är den enda platsen med namn, e-post och IP. Den rensas automatiskt efter `RETENTION_DAYS` (standard 30).
+- **Radera eller ta fram uppgifter:** admin-sidan, fliken **Dataskydd**. Sök på e-post, IP-adress (klartext eller hash) och/eller domän, ladda ner träffarna som CSV (utdrag) eller radera dem permanent. Raderingen gäller även väntande koder i minnet. Adminloggen raderas inte (ansvarsloggning) och raderingen loggas utan personuppgifter.
+- Se `GDPR.md` för förteckning över vilka uppgifter som lagras, rutin för begäranden och punkter som en jurist bör bekräfta.
 
 ## Skydd som finns inbyggda
 

@@ -29,22 +29,27 @@ a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:
 <ul>
 <li><b>Name and email address.</b> The details you enter when you confirm that you may scan a website, and the one-time code we send to your address. The code is only kept in the server’s memory for up to 15 minutes.</li>
 <li><b>Scanned host names.</b> The host name you enter. A host name can be personal data if it can be linked to an individual, for example a sole trader.</li>
-<li><b>Technical log.</b> Time, result, host name, and the name and email address of the person who requested the scan, plus the IP address [choose one: as a shortened, hashed pseudonym, or in plain text if you have enabled LOG_IP=plain in order to answer complaints]. The entries are also kept in a history that only the administrator can read.</li>
+<li><b>History of scans and codes.</b> Time, result, host name, and the name and email address of the person who requested the scan, plus the IP address [choose one: as a shortened, hashed pseudonym, or in plain text if you have enabled LOG_IP=plain in order to answer complaints]. The history can only be read by administrators, and administrators’ actions are logged.</li>
+<li><b>Standard technical log.</b> The service’s own log at the hosting provider contains no names or email addresses, only a hashed IP address, a hashed id and result codes.</li>
 <li><b>IP address in operation.</b> Your IP address is handled temporarily in the server’s memory for rate limits and in our hosting provider’s network log.</li>
 </ul>
-<p>We do not store scan results and do not use cookies or analytics tools.</p>
+<p>We do not store scan results and do not use cookies or analytics tools. The browser only stores your language choice (localStorage) and, for administrators, a temporary sign-in that disappears when the tab is closed (sessionStorage).</p>
 
 <h2>Why, and on what legal basis</h2>
 <p>To provide the Service, confirm that the user controls an email address, maintain security and prevent abuse, and to be able to answer questions and complaints from owners of scanned systems about who requested a scan. The legal basis is legitimate interest (Article 6(1)(f) GDPR). [Lawyer: confirm the balancing test.]</p>
 
 <h2>How long we keep the data</h2>
-<p>The technical log, including name and email address, is kept for at most [30] days. Rate limits in memory are reset automatically and disappear when the server restarts.</p>
+<p>The history, including name and email address, is kept for at most [30] days and is cleared automatically. The email provider keeps logs of sent messages under its own rules ([number] days). Rate limits in memory are reset automatically and disappear when the server restarts.</p>
 
 <h2>Recipients</h2>
 <p>Hosting provider: [name and country], email provider: [name and country, for example Brevo] and storage of the history: [name and country, for example Upstash], as data processors under data processing agreements. DNS queries are sent to [DNS resolver]. We do not sell or otherwise share data. Transfers outside the EU/EEA take place [not at all / as follows: …].</p>
 
 <h2>Your rights</h2>
-<p>You have the right to request access to, rectification and erasure of your data, and to object to the processing. Contact us at info@techstage.se. You can complain to the Swedish Authority for Privacy Protection (IMY), <a href="https://www.imy.se">imy.se</a>.</p>
+<p>You have the right to request access to your data (Article 15), rectification (16), erasure (17), restriction of processing (18) and to object to the processing (21). Contact us at info@techstage.se. We may need to ask you to confirm your identity, for example by replying from the email address you used.</p>
+<p><b>How we erase.</b> On request we search the history for the email address, IP address or domain the request concerns and permanently delete the matches, normally within [30] days. The admin log (who performed which action) is kept as accountability logging. Data held by our processors (hosting, email, database) is erased under their routines. You can complain to the Swedish Authority for Privacy Protection (IMY), <a href="https://www.imy.se">imy.se</a>.</p>
+
+<h2>Security</h2>
+<p>The data is protected by encrypted transfer (TLS), access control with a one-time email code for administrators, hashing of IP addresses in the standard log, logging of admin actions and automatic deletion after the retention period.</p>
 
 <h2>Scanned systems</h2>
 <p>If you own a domain that has been scanned and want to know more, or want it not to be scanned again, see <a href="/about-scanner.html">About the scanner</a>.</p>

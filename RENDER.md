@@ -81,3 +81,17 @@ Inloggade administratörer kan skanna alla publika webbplatser utan e-postverifi
 Standardläget kräver att e-postadressen tillhör webbplatsens domän. Äger ett företag fler tjänster utan egna mejladresser kan du koppla ihop dem: på admin-sidan, fliken **Godkända kopplingar**, anger du företagets e-postdomän (till exempel `foretag.se`) och de domäner den får skanna (`tjanst1.com, tjanst2.io`). Kopplingen sparas i Upstash. Du kan också sätta variabeln `OWNER_MAP` i Render (`foretag.se=tjanst1.com,tjanst2.io;annat.se=x.org`).
 
 Kontrollera att företaget verkligen äger tjänsterna, och att leverantören av tjänsten inte har invändningar mot skanning av sin infrastruktur.
+
+## 11. Slå av kopplingen mellan e-postadress och domän
+
+Vill du att vem som helst som bekräftat en e-postadress och godkänt villkoren får skanna vilken publik webbplats som helst (som SSL Labs gör, men med identifiering), sätt i Render, under **Environment**:
+
+```
+EMAIL_POLICY=all
+```
+
+Spara, så startar tjänsten om. Skanningarna loggas fortfarande med namn, e-post, IP och tid, och spärrlistan gäller. Vill du även slå av e-postverifieringen helt, sätt `MODE=open`, men då kan du inte längre se vem som skannat, vilket jag inte rekommenderar. Ha kvar ett bra användarvillkor och en fungerande spärrrutin.
+
+## 12. Dataskydd och radering
+
+Admin-sidan har fliken **Dataskydd** där du hittar och raderar uppgifter om en viss e-postadress, IP-adress eller domän, och laddar ner träffarna som CSV (utdrag). Standardloggen i Render innehåller inga namn eller e-postadresser. Läs `GDPR.md` för vad som lagras var, och vad du själv behöver ordna (biträdesavtal med Render, Brevo och Upstash, och kontrollera Brevos och Renders lagringstider).

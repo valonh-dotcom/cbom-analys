@@ -91,6 +91,7 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
     <button role="tab" data-tab="history" aria-selected="true">Historik</button>
     <button role="tab" data-tab="blocks" aria-selected="false">Spärrade domäner <span class="b neu" id="blockCount">0</span></button>
     <button role="tab" data-tab="owners" aria-selected="false">Godkända kopplingar</button>
+    <button role="tab" data-tab="gdpr" aria-selected="false">Dataskydd</button>
     <button role="tab" data-tab="adminlog" aria-selected="false">Adminlogg</button>
   </div>
 
@@ -127,12 +128,31 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
       <h2>Godkända kopplingar</h2>
       <p class="note">Låter personer med en e-postadress på en viss domän skanna andra domäner som företaget äger, till exempel SaaS-tjänster utan egna e-postadresser. Lägg bara upp kopplingar du har kontrollerat. Tänk på att du också behöver ha rätt att skanna tjänstens infrastruktur om en leverantör driver den.</p>
       <div class="row" style="margin-top:12px">
-        <div class="field"><label for="oed">E-postdomän</label><input id="oed" type="text" placeholder="foretag.se"></div>
+        <div class="field"><label for="oed">E-postdomän</label><input id="oed" type="text" placeholder="foretag.se (eller en e-postadress)"></div>
         <div class="field" style="flex:2 1 320px"><label for="odoms">Domäner som får skannas (kommaseparerade)</label><input id="odoms" type="text" placeholder="tjanst1.com, tjanst2.io"></div>
         <button class="primary" id="osave">Spara koppling</button>
       </div>
       <p class="note" id="oinfo"></p>
       <div class="scroll"><table><thead><tr><th>E-postdomän</th><th>Får skanna</th><th>Källa</th><th>Åtgärd</th></tr></thead><tbody id="orows"></tbody></table><div class="empty" id="oempty" hidden>Inga kopplingar ännu. Utan koppling måste e-postadressen tillhöra webbplatsens domän.</div></div>
+    </div>
+  </section>
+
+  <section id="tab-gdpr" hidden>
+    <div class="card">
+      <h2>Dataskydd (GDPR): tillgång och radering</h2>
+      <p class="note">Hitta och radera personuppgifter i historiken, till exempel när någon begär utdrag eller radering. Fyll i en eller flera uppgifter, och alla du fyller i måste stämma. IP-adress kan anges i klartext eller som hash. Adminloggen (ansvarsloggning) raderas inte här. Radering gäller bara det som sparats i historiken, inte hos hosting- eller e-postleverantören.</p>
+      <div class="row" style="margin-top:12px">
+        <div class="field"><label for="g-email">E-postadress</label><input id="g-email" type="text" placeholder="namn@foretag.se"></div>
+        <div class="field"><label for="g-ip">IP-adress eller hash</label><input id="g-ip" type="text" placeholder="203.0.113.7"></div>
+        <div class="field"><label for="g-host">Domän</label><input id="g-host" type="text" placeholder="example.org"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="g-preview">Visa träffar</button>
+        <button id="g-export" disabled>Ladda ner träffar (CSV)</button>
+        <button class="danger" id="g-delete" disabled>Radera träffar</button>
+      </div>
+      <p class="note" id="g-info"></p>
+      <div class="scroll"><table><thead><tr><th>Tid</th><th>Händelse</th><th>Domän</th><th>E-post</th><th>Namn</th><th>IP</th><th>Resultat</th></tr></thead><tbody id="g-rows"></tbody></table><div class="empty" id="g-empty" hidden>Inga träffar. Klicka Visa träffar för att söka.</div></div>
     </div>
   </section>
 
@@ -170,7 +190,7 @@ async function call(path,opt={}){
 function fmtTime(iso){const d=new Date(iso);if(isNaN(d))return esc(iso);return '<time datetime="'+esc(iso)+'" title="'+esc(iso.replace("T"," ").slice(0,19))+' UTC">'+d.toLocaleString("sv-SE",{dateStyle:"short",timeStyle:"medium"})+'</time>'}
 const EVL={scan:["Skanning","info"],verify:["Kod skickad","neu"],admin:["Admin","warn"]};
 function evBadge(e){const v=EVL[e]||[e,"neu"];return '<span class="b '+v[1]+'">'+esc(v[0])+'</span>'}
-const RESL={ok:["Lyckades","ok"],code_sent:["Kod skickad","neu"],login:["Inloggning","neu"],search:["Sökning","neu"],csv:["CSV-export","neu"],block:["Spärr","warn"],"owner-set":["Koppling sparad","warn"],"owner-remove":["Koppling borttagen","warn"],unblock:["Spärr hävd","warn"],blocked:["Spärrad","bad"],cooldown:["Väntetid","warn"],rate_limited:["Gräns nådd","warn"],email_required:["E-post krävs","warn"],lookup_failed:["Uppslag misslyckades","bad"],blocked_ip:["Intern adress","bad"],busy:["Upptagen","warn"]};
+const RESL={ok:["Lyckades","ok"],code_sent:["Kod skickad","neu"],login:["Inloggning","neu"],search:["Sökning","neu"],csv:["CSV-export","neu"],block:["Spärr","warn"],"owner-set":["Koppling sparad","warn"],"gdpr-delete":["Dataskyddsradering","warn"],"owner-remove":["Koppling borttagen","warn"],unblock:["Spärr hävd","warn"],blocked:["Spärrad","bad"],cooldown:["Väntetid","warn"],rate_limited:["Gräns nådd","warn"],email_required:["E-post krävs","warn"],lookup_failed:["Uppslag misslyckades","bad"],blocked_ip:["Intern adress","bad"],busy:["Upptagen","warn"]};
 function resBadge(r){const v=RESL[r]||[r,"neu"];return '<span class="b '+v[1]+'">'+esc(v[0])+'</span>'}
 
 function renderHistory(entries){
@@ -210,6 +230,37 @@ $("#osave").onclick=async()=>{
   busy($("#osave"),true,"Sparar…");
   try{const j=await call("/admin/api/owners",{method:"POST",body:JSON.stringify({email_domain:ed,domains:doms})});renderOwners(j.items);$("#oed").value="";$("#odoms").value="";toast("Kopplingen är sparad.","ok")}
   catch(e){toast(e.message,"err")}finally{busy($("#osave"),false)}
+};
+let GD=[];
+function renderGdpr(j){
+  GD=j.sample||[];
+  $("#g-rows").innerHTML=GD.slice(-20).reverse().map(e=>"<tr><td>"+fmtTime(e.time)+"</td><td>"+evBadge(e.event)+"</td><td class=wrapc>"+esc(e.host)+"</td><td class=wrapc>"+esc(e.email)+"</td><td>"+esc(e.name)+'</td><td class="mono">'+esc(e.ip)+"</td><td>"+resBadge(e.result)+"</td></tr>").join("");
+  $("#g-empty").hidden=GD.length>0;
+  $("#g-info").textContent=j.matched+" poster hittades"+(GD.length>20?" (visar de 20 senaste, CSV-filen innehåller "+GD.length+")":"")+".";
+  $("#g-delete").disabled=!(j.matched>0);$("#g-export").disabled=!(j.matched>0);
+}
+function gdprBody(del){
+  const b={email:$("#g-email").value.trim(),ip:$("#g-ip").value.trim(),host:$("#g-host").value.trim(),delete:!!del};
+  if(!b.email&&!b.ip&&!b.host){toast("Ange minst en av e-postadress, IP-adress eller domän.","err");return null}
+  return JSON.stringify(b);
+}
+$("#g-preview").onclick=async()=>{
+  const b=gdprBody(false);if(!b)return;
+  busy($("#g-preview"),true,"Söker…");
+  try{renderGdpr(await call("/admin/api/gdpr",{method:"POST",body:b}))}catch(e){toast(e.message,"err")}finally{busy($("#g-preview"),false)}
+};
+$("#g-delete").onclick=async()=>{
+  const b=gdprBody(true);if(!b)return;
+  if(!confirm("Radera alla träffar permanent?\n\nDet går inte att ångra."))return;
+  busy($("#g-delete"),true,"Raderar…");
+  try{const j=await call("/admin/api/gdpr",{method:"POST",body:b});toast(j.deleted+" poster raderades.","ok");
+    renderGdpr(await call("/admin/api/gdpr",{method:"POST",body:gdprBody(false)}));loadHistory().catch(()=>{})}
+  catch(e){toast(e.message,"err")}finally{busy($("#g-delete"),false)}
+};
+function csvCell(v){v=String(v==null?"":v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}
+$("#g-export").onclick=()=>{
+  const rows=[["tid","handelse","domän","e-post","namn","ip","resultat"]].concat(GD.map(e=>[e.time,e.event,e.host,e.email,e.name,e.ip,e.result]));
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(csvCell).join(",")).join("\n")],{type:"text/csv"}));a.download="personuppgifter.csv";a.click();
 };
 function storageNote(s){
   $("#memBanner").hidden=(s!=="memory");
@@ -253,7 +304,7 @@ $("#csv").onclick=async()=>{
 
 function showTab(t){
   document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t?"true":"false"));
-  for(const k of ["history","blocks","owners","adminlog"])$("#tab-"+k).hidden=(k!==t);
+  for(const k of ["history","blocks","owners","gdpr","adminlog"])$("#tab-"+k).hidden=(k!==t);
   if(t==="owners")loadOwners().catch(e=>toast(e.message,"err"));
   if(t==="adminlog")loadAdminLog().catch(e=>toast(e.message,"err"));
 }
@@ -265,7 +316,7 @@ function signedIn(){
 }
 function signOut(msg){
   TOKEN="";EMAIL="";LOGIN_ID="";ss.del(KT);ss.del(KE);
-  for(const id of ["#tok","#code","#email","#q","#dom","#oed","#odoms"])$(id).value="";
+  for(const id of ["#tok","#code","#email","#q","#dom","#oed","#odoms","#g-email","#g-ip","#g-host"])$(id).value="";
   $("#step2").hidden=true;$("#step1").hidden=false;$("#s1").style.fontWeight="700";$("#s2").style.fontWeight="400";
   $("#loginCard").hidden=false;$("#app").hidden=true;
   $("#userChip").hidden=true;$("#openScanner").hidden=true;$("#logout").hidden=true;

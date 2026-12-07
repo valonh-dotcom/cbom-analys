@@ -17,6 +17,8 @@ Föredrar du läsbar kod? Kör `CbomApp.ps1` med PowerShell (högerklick, "Kör 
 
 Vill du driva en webbtjänst som skannar åt andra? Se [server/README.md](server/README.md). Den kräver ägarverifiering via DNS som standard, och juridisk granskning innan lansering.
 
+Dataskydd: se [GDPR.md](GDPR.md).
+
 ## Krav
 
 - Windows 10/11 med PowerShell 5.1 eller senare.

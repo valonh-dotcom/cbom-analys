@@ -119,7 +119,7 @@ func loadConfig() config {
 		dailyCap:      envInt("DAILY_CAP", 2000),
 		blocklistFile: os.Getenv("BLOCKLIST_FILE"),
 		blocklist:     parseList(os.Getenv("BLOCKLIST")),
-		logHosts:      env("LOG_HOSTS", "true") == "true",
+		logHosts:      env("LOG_HOSTS", "false") == "true",
 		contact:       os.Getenv("CONTACT"),
 		emailPolicy:   env("EMAIL_POLICY", "domain"),
 		mailProvider:  os.Getenv("MAIL_PROVIDER"),
@@ -165,8 +165,13 @@ func loadConfig() config {
 	if c.adminToken != "" && len(c.adminToken) < 20 {
 		log.Fatal("ADMIN_TOKEN måste vara minst 20 tecken")
 	}
-	if c.emailPolicy != "domain" && c.emailPolicy != "any" {
-		log.Fatal("EMAIL_POLICY måste vara domain eller any")
+	switch strings.ToLower(strings.TrimSpace(c.emailPolicy)) {
+	case "domain", "":
+		c.emailPolicy = "domain"
+	case "all", "alla", "any":
+		c.emailPolicy = "any" // ingen koppling mellan e-postadress och domän krävs
+	default:
+		log.Fatal("EMAIL_POLICY måste vara domain eller all (alla)")
 	}
 	if len(c.secret) < 16 {
 		log.Fatal("VERIFY_SECRET måste vara satt (minst 16 tecken)")
@@ -181,6 +186,23 @@ func loadConfig() config {
 var hostRe = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$`)
 
 var badSuffixes = []string{".local", ".localhost", ".internal", ".lan", ".home", ".corp", ".intranet", ".arpa", ".onion", ".test", ".invalid"}
+
+// cleanDomain tar emot det användare råkar skriva (adress, URL, @domän) och returnerar domänen.
+func cleanDomain(in string) string {
+	s := strings.ToLower(strings.TrimSpace(in))
+	s = strings.TrimPrefix(s, "mailto:")
+	if i := strings.LastIndex(s, "@"); i >= 0 {
+		s = s[i+1:]
+	}
+	s = strings.TrimPrefix(strings.TrimPrefix(s, "https://"), "http://")
+	if i := strings.IndexAny(s, "/?#"); i >= 0 {
+		s = s[:i]
+	}
+	if i := strings.Index(s, ":"); i >= 0 {
+		s = s[:i]
+	}
+	return strings.Trim(s, ". ")
+}
 
 func normalizeHost(in string) (string, bool) {
 	h := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(in)), ".")
@@ -1151,7 +1173,7 @@ func readDomain(w http.ResponseWriter, r *http.Request) (string, bool) {
 		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
 		return "", false
 	}
-	d, ok := normalizeHost(body.Domain)
+	d, ok := normalizeHost(cleanDomain(body.Domain))
 	if !ok {
 		writeErr(w, http.StatusBadRequest, "invalid_host", "Ogiltig domän. Ange till exempel example.org.")
 		return "", false
@@ -1371,14 +1393,14 @@ func (s *server) handleAdminOwners(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
 			return
 		}
-		ed, valid := normalizeHost(body.EmailDomain)
+		ed, valid := normalizeHost(cleanDomain(body.EmailDomain))
 		if !valid {
 			writeErr(w, http.StatusBadRequest, "invalid_host", "Ogiltig e-postdomän. Ange till exempel foretag.se.")
 			return
 		}
 		var doms []string
 		for _, d := range body.Domains {
-			nd, v := normalizeHost(d)
+			nd, v := normalizeHost(cleanDomain(d))
 			if !v {
 				writeErr(w, http.StatusBadRequest, "invalid_host", "Ogiltig domän: "+strings.TrimSpace(d))
 				return
@@ -1426,7 +1448,7 @@ func (s *server) handleAdminOwnerRemove(w http.ResponseWriter, r *http.Request) 
 		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
 		return
 	}
-	ed := strings.ToLower(strings.TrimSpace(body.EmailDomain))
+	ed := cleanDomain(body.EmailDomain)
 	s.mu.Lock()
 	_, found := s.owners[ed]
 	delete(s.owners, ed)
@@ -1448,6 +1470,187 @@ func (s *server) handleAdminOwnerRemove(w http.ResponseWriter, r *http.Request) 
 	}
 	s.record(s.adminEntry(r, who, ed, "owner-remove"))
 	writeJSON(w, http.StatusOK, obj{"items": s.ownerItems(), "storage": s.blockStorage()})
+}
+
+// ---------------------------------------------------------------------------
+// Dataskydd (GDPR): tillgång och radering
+// ---------------------------------------------------------------------------
+
+type rawHist struct {
+	raw string
+	e   histEntry
+}
+
+func (u *upstash) loadHistRaw(ctx context.Context, limit int) ([]rawHist, error) {
+	res, err := u.do(ctx, "ZRANGE", histKey, strconv.Itoa(-limit), "-1")
+	if err != nil {
+		return nil, err
+	}
+	var members []string
+	if err := json.Unmarshal(res, &members); err != nil {
+		return nil, err
+	}
+	out := make([]rawHist, 0, len(members))
+	for _, m := range members {
+		var e histEntry
+		if json.Unmarshal([]byte(m), &e) == nil {
+			out = append(out, rawHist{raw: m, e: e})
+		}
+	}
+	return out, nil
+}
+
+func (u *upstash) delHistMembers(ctx context.Context, members []string) error {
+	for len(members) > 0 {
+		n := 100
+		if len(members) < n {
+			n = len(members)
+		}
+		args := []any{"ZREM", histKey}
+		for _, m := range members[:n] {
+			args = append(args, m)
+		}
+		if _, err := u.do(ctx, args...); err != nil {
+			return err
+		}
+		members = members[n:]
+	}
+	return nil
+}
+
+type gdprFilter struct {
+	email string
+	ip    string
+	host  string
+}
+
+// ipCandidates returnerar de värden en IP-adress kan vara lagrad som (klartext, /64 för IPv6, eller hash).
+func (s *server) ipCandidates(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	ip := net.ParseIP(raw)
+	if ip == nil {
+		return []string{raw} // kan vara en hash
+	}
+	if ip.To4() == nil {
+		ip = ip.Mask(net.CIDRMask(64, 128))
+	}
+	return []string{ip.String(), s.hashIP(ip.String())}
+}
+
+func (f gdprFilter) match(e histEntry, ipc []string) bool {
+	if e.Event == "admin" { // adminloggen är ansvarsloggning och raderas inte här
+		return false
+	}
+	if f.email != "" && strings.ToLower(e.Email) != f.email {
+		return false
+	}
+	if f.ip != "" && !hasStr(ipc, e.IP) {
+		return false
+	}
+	if f.host != "" && !(e.Host == f.host || strings.HasSuffix(e.Host, "."+f.host)) {
+		return false
+	}
+	return true
+}
+
+func (s *server) handleAdminGDPR(w http.ResponseWriter, r *http.Request) {
+	who, ok := s.adminOK(w, r)
+	if !ok {
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method", "Använd POST.")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1024)
+	var body struct {
+		Email  string `json:"email"`
+		IP     string `json:"ip"`
+		Host   string `json:"host"`
+		Delete bool   `json:"delete"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
+		return
+	}
+	f := gdprFilter{email: strings.ToLower(strings.TrimSpace(body.Email)), ip: strings.TrimSpace(body.IP), host: cleanDomain(body.Host)}
+	if f.email == "" && f.ip == "" && f.host == "" {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Ange minst en av e-postadress, IP-adress eller domän.")
+		return
+	}
+	ipc := s.ipCandidates(f.ip)
+
+	var matches []histEntry
+	var rawMatches []string
+	if s.db != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+		all, err := s.db.loadHistRaw(ctx, 50000)
+		cancel()
+		if err != nil {
+			log.Printf("kunde inte läsa historik från Upstash: %v", err)
+			writeErr(w, http.StatusBadGateway, "storage_failed", "Kunde inte läsa historiken från databasen. Försök igen.")
+			return
+		}
+		for _, rh := range all {
+			if f.match(rh.e, ipc) {
+				matches = append(matches, rh.e)
+				rawMatches = append(rawMatches, rh.raw)
+			}
+		}
+	} else {
+		s.mu.Lock()
+		for _, e := range s.hist {
+			if f.match(e, ipc) {
+				matches = append(matches, e)
+			}
+		}
+		s.mu.Unlock()
+	}
+
+	deleted := 0
+	if body.Delete && len(matches) > 0 {
+		if s.db != nil {
+			ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+			err := s.db.delHistMembers(ctx, rawMatches)
+			cancel()
+			if err != nil {
+				log.Printf("kunde inte radera i Upstash: %v", err)
+				writeErr(w, http.StatusBadGateway, "storage_failed", "Raderingen i databasen misslyckades. Försök igen.")
+				return
+			}
+		}
+		s.mu.Lock()
+		keep := s.hist[:0]
+		for _, e := range s.hist {
+			if !f.match(e, ipc) {
+				keep = append(keep, e)
+			}
+		}
+		s.hist = keep
+		if f.email != "" {
+			for id, p := range s.pend {
+				if p.email == f.email {
+					delete(s.pend, id)
+				}
+			}
+			delete(s.rl, "mail:"+s.mac("email:"+f.email)[:16])
+		}
+		s.mu.Unlock()
+		s.rewriteHistory()
+		deleted = len(matches)
+		s.record(s.adminEntry(r, who, fmt.Sprintf("%d poster", deleted), "gdpr-delete"))
+	}
+	sample := matches
+	if len(sample) > 1000 {
+		sample = sample[len(sample)-1000:]
+	}
+	if sample == nil {
+		sample = []histEntry{}
+	}
+	writeJSON(w, http.StatusOK, obj{"matched": len(matches), "deleted": deleted, "sample": sample})
 }
 
 func (s *server) handleVerifyStart(w http.ResponseWriter, r *http.Request) {
@@ -1549,7 +1752,7 @@ func (s *server) handleVerifyStart(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.logIPPlain {
 		ipShown = s.clientIP(r)
 	}
-	log.Printf("ip=%s verify_start result=sent", ipShown)
+	log.Printf("ip=%s verify_start result=sent", ipHash)
 	he := histEntry{Time: time.Now().UTC(), Event: "verify", Host: host, IP: ipShown, Result: "code_sent"}
 	if s.cfg.logIdentity {
 		he.Email, he.Name = email, name
@@ -1967,13 +2170,15 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 		ipShown = ip
 	}
 	logf := func(host, result string) {
-		h := host
-		if !s.cfg.logHosts && h != "-" {
-			h = "(dold)"
+		// Standardloggen (stdout) innehåller inga personuppgifter: IP-adressen är alltid hashad,
+		// identiteten är ett hashat id och domänen loggas bara om LOG_HOSTS=true.
+		h := "-"
+		if s.cfg.logHosts && host != "-" {
+			h = host
 		}
-		log.Printf("ip=%s host=%s who=%q result=%s ms=%d", ipShown, h, who, result, time.Since(start).Milliseconds())
+		log.Printf("ip=%s host=%s who=%s result=%s ms=%d", ipHash, h, who, result, time.Since(start).Milliseconds())
 		if host != "-" && (result == "ok" || sEmail != "") {
-			e := histEntry{Time: time.Now().UTC(), Event: "scan", Host: h, IP: ipShown, Result: result}
+			e := histEntry{Time: time.Now().UTC(), Event: "scan", Host: host, IP: ipShown, Result: result}
 			if s.cfg.logIdentity {
 				e.Email, e.Name = sEmail, sName
 			}
@@ -2032,7 +2237,7 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 	if adminWho != "" {
 		sEmail, sName = adminWho, "admin"
 		if s.cfg.logIdentity {
-			who = adminWho + " / admin"
+			who = "admin:" + s.mac("email:" + adminWho)[:10]
 		}
 	} else if s.cfg.mode == "email" {
 		ss, ok := s.checkSession(body.Token, host)
@@ -2043,7 +2248,7 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 		}
 		sEmail, sName = ss.Email, ss.Name
 		if s.cfg.logIdentity {
-			who = ss.Email + " / " + ss.Name
+			who = "id:" + s.mac("email:" + ss.Email)[:10]
 		}
 	}
 
@@ -2152,6 +2357,7 @@ func main() {
 		mux.HandleFunc("/admin/api/unblock", s.handleAdminUnblock)
 		mux.HandleFunc("/admin/api/owners", s.handleAdminOwners)
 		mux.HandleFunc("/admin/api/owners/remove", s.handleAdminOwnerRemove)
+		mux.HandleFunc("/admin/api/gdpr", s.handleAdminGDPR)
 	}
 	if len(cfg.adminEmails) > 0 {
 		mux.HandleFunc("/admin/api/login/start", s.handleAdminLoginStart)

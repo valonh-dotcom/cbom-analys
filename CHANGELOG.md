@@ -2,6 +2,11 @@
 
 ## 0.2.0
 
+- **Rättat fel:** skanna-knappen gjorde ingenting efter den förra uppdateringen. Klickhanteraren hade tagits bort av misstag. Sidan testas nu i en riktig webbläsare.
+- `EMAIL_POLICY=all` (eller `alla`) slår av kravet att e-postadressen ska höra till domänen.
+- Tolerant inmatning av domäner i admin (en e-postadress eller URL tas om till domän).
+- Fler referenser och svensk/europeisk vägledning: Ineras Anvisning kryptering (ARK_0036), BSI TR-02102, EU:s PQC-färdplan och NCSC (Sverige). Ny kontroll av cipher suites utan perfect forward secrecy.
+- Dataskydd: standardloggen innehåller inga personuppgifter, och admin-sidan har en flik för att ta fram och radera uppgifter om en viss e-postadress, IP-adress eller domän. Se `GDPR.md`.
 - Verifieringen på skannern följer adminsidans upplägg: namn och e-post först, därefter en dialogruta för koden (med knappar för att skicka igen och ändra adress).
 - IPv4 prioriteras vid skanning, IPv6 används bara om inget annat finns, och den skannade adressen visas i resultatet.
 - Godkända kopplingar: personer med e-post på en domän kan tillåtas skanna andra domäner som företaget äger.
