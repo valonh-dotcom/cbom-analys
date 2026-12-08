@@ -7,7 +7,7 @@
 | Uppgift | Var | Varför | Lagringstid |
 |---|---|---|---|
 | Namn, e-postadress | Historiken (Upstash, fil eller minne) | Identifiera vem som begärt en skanning, svara ägare som frågar, förhindra missbruk | `RETENTION_DAYS` (30 dagar), gallras automatiskt |
-| IP-adress | Historiken, som hash (standard) eller klartext (`LOG_IP=plain`) | Missbruksskydd och uppföljning | Samma som ovan |
+| IP-adress | Historiken, i klartext (standard, IPv6 som /64) eller som hash (`LOG_IP=hash`) | Missbruksskydd, spårbarhet och svar på klagomål | Samma som ovan |
 | Skannad domän, tid, resultat | Historiken | Kunna svara ägare av skannade system | Samma som ovan |
 | Engångskod (hash) och e-postadress | Serverns minne | Verifiera e-post | 15 minuter, försvinner vid omstart |
 | Hastighetsgränser (hashad IP och e-post) | Serverns minne | Förhindra missbruk | Högst en timme, försvinner vid omstart |
@@ -22,7 +22,7 @@ Tjänstens egen standardlogg (stdout) innehåller **inga** namn eller e-postadre
 
 - **Uppgiftsminimering:** bara namn, e-post, IP (hashad som standard), domän, tid och resultat. Namnet är begränsat till bokstäver.
 - **Lagringsbegränsning:** automatisk gallring efter `RETENTION_DAYS`, både i minnet, filen och databasen.
-- **Integritet och konfidentialitet:** krypterad överföring, adminåtkomst med engångskod via e-post, adminåtgärder loggas, hashade IP-adresser, hemligheter bara som miljövariabler.
+- **Integritet och konfidentialitet:** krypterad överföring, adminåtkomst med engångskod via e-post, adminåtgärder loggas, hashade IP-adresser i standardloggen, hemligheter bara som miljövariabler.
 - **Öppenhet:** integritetspolicy på svenska och engelska (`/integritet.html`, `/privacy.html`).
 - **Rättslig grund:** berättigat intresse (artikel 6.1 f): tillhandahålla tjänsten, säkerhet och missbruksskydd, samt att kunna svara på frågor från ägare av skannade system. [Jurist: bekräfta intresseavvägningen.]
 
@@ -51,4 +51,4 @@ Begäran kommer till info@techstage.se. Normalt svar inom en månad.
 - [ ] Jurist: intresseavvägning, ansvarsklausuler och om en konsekvensbedömning (DPIA) behövs.
 - [ ] Förteckning över behandlingar (artikel 30), om kravet gäller er.
 - [ ] Rutin för personuppgiftsincidenter (anmälan till IMY inom 72 timmar när det krävs).
-- [ ] Besluta om `LOG_IP`: `hash` (standard) eller `plain`. Välj `plain` bara om du behöver den, och uppdatera policyn.
+- [ ] `LOG_IP=plain` är standard (IP i klartext i historiken). Välj `hash` om du hellre vill pseudonymisera, och uppdatera då policyn.

@@ -43,7 +43,7 @@ Köra på Render: se [../RENDER.md](../RENDER.md).
 | `MAIL_PROVIDER` | tom | `log` skriver koden i loggen i stället för att skicka e-post. **Endast för test.** |
 | `MAIL_DAILY_CAP` | `200` | Högsta antal e-postmeddelanden per dygn. |
 | `LOG_IDENTITY` | `true` | Loggar namn och e-post för den som begärt en skanning (spårbarhet). |
-| `LOG_IP` | `hash` | `hash`: IP-adressen pseudonymiseras i logg och historik. `plain`: riktig IP-adress (IPv6 som /64). Uppdatera integritetspolicyn om du väljer `plain`. |
+| `LOG_IP` | `plain` | `plain`: IP-adressen sparas i klartext i historiken (IPv6 som /64), så att du kan se och spåra den. `hash`: pseudonymiserad. Standardloggen (stdout) har alltid hashad IP. Integritetspolicyn anger klartext, så uppdatera den om du väljer `hash`. |
 | `RETENTION_DAYS` | `30` | Hur länge historiken sparas. Äldre poster rensas automatiskt. |
 | `HISTORY_FILE` | tom | Fil där historiken sparas (JSON-rader). Utan fil finns historiken bara i minnet och försvinner vid omstart. Kräver en disk på Render. |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | tom | Permanent lagring av historik och spärrlista i Upstash Redis (REST). Överlever omstarter och omdeployer, kräver ingen disk. Båda måste sättas. |

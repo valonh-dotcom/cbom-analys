@@ -13,13 +13,13 @@ h1{font-size:1.8rem;margin:0 0 8px}h2{font-size:1.15rem;margin:28px 0 6px}
 a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:4px}
 .draft{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin:12px 0 20px}
 .note{color:var(--muted)}
+.notice{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:12px 0 20px}
 </style>
 </head>
 <body>
 <main>
 <p><a href="/">&larr; Back to the service</a></p>
 <h1>About the scanner</h1>
-<div class="draft"><b>Utkast.</b> Fyll i uppgifterna i hakparentes innan publicering och ta bort den här rutan.</div>
 <p>This page is for people who own or run a website and wonder why they see connections from our service.</p>
 
 <h2>What we do</h2>
@@ -27,16 +27,16 @@ a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:
 
 <h2>What it looks like on your side</h2>
 <ul>
-<li>Roughly [30–40] TLS handshakes from a single address over about half a minute, with short pauses in between.</li>
-<li>Source addresses: [IP addresses from the hosting provider]. Note that the addresses may be shared with other services at the provider.</li>
+<li>Roughly 30–40 TLS handshakes from a single address over about half a minute, with short pauses in between.</li>
+<li>Source addresses: the service’s outgoing IP addresses at the hosting provider (Render, Europe). The addresses are shared with other services at the provider, so blocking by IP address can affect others. Please contact us instead and we will add the domain to the blocklist.</li>
 <li>Every scan is preceded by a user entering a name and an email address and confirming the address with a one-time code. Depending on the service’s settings, the address may need to belong to the scanned website’s domain.</li>
 </ul>
 
 <h2>Who has scanned my website?</h2>
-<p>We log the name and email address of the person who requested the scan, together with the time, for at most [30] days. If you own a scanned domain, contact info@techstage.se with the domain and approximate time and we will give you information to the extent data protection rules allow. Note that the email verification shows that the user controls the address, but not with certainty that the user owns the website. You can also ask for data about you to be erased, see the <a href="/privacy.html">privacy policy</a>.</p>
+<p>We log the name and email address of the person who requested the scan, together with the time, for at most 30 days. If you own a scanned domain, contact info@techstage.se with the domain and approximate time and we will give you information to the extent data protection rules allow. Note that the email verification shows that the user controls the address, but not with certainty that the user owns the website. You can also ask for data about you to be erased, see the <a href="/privacy.html">privacy policy</a>.</p>
 
 <h2>Ask us to stop scanning your domain</h2>
-<p>Send an email to info@techstage.se with the domain. We will add it to the blocklist within [2] working days. The block also covers subdomains. You can also block the addresses above in your firewall.</p>
+<p>Send an email to info@techstage.se with the domain. We will add it to the blocklist within 2 working days. The block also covers subdomains. You can also block the addresses above in your firewall.</p>
 
 <h2>Abuse and security</h2>
 <p>If you suspect abuse of the service, contact info@techstage.se. For security reports, see <a href="/.well-known/security.txt">security.txt</a>.</p>

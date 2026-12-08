@@ -128,7 +128,7 @@ func loadConfig() config {
 		mailFromName:  env("MAIL_FROM_NAME", "CBOM-analys"),
 		mailDailyCap:  envInt("MAIL_DAILY_CAP", 200),
 		logIdentity:   env("LOG_IDENTITY", "true") == "true",
-		logIPPlain:    env("LOG_IP", "hash") == "plain",
+		logIPPlain:    env("LOG_IP", "plain") == "plain",
 		historyFile:   os.Getenv("HISTORY_FILE"),
 		retentionDays: envInt("RETENTION_DAYS", 30),
 		adminToken:    os.Getenv("ADMIN_TOKEN"),
@@ -2295,6 +2295,9 @@ func secure(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
+		if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+			h.Set("Strict-Transport-Security", "max-age=15552000")
+		}
 		next.ServeHTTP(w, r)
 	})
 }

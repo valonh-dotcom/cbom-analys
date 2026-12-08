@@ -13,40 +13,39 @@ h1{font-size:1.8rem;margin:0 0 8px}h2{font-size:1.15rem;margin:28px 0 6px}
 a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:4px}
 .draft{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin:12px 0 20px}
 .note{color:var(--muted)}
+.notice{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:12px 0 20px}
 </style>
 </head>
 <body>
 <main>
 <p><a href="/">&larr; Till tjänsten</a></p>
 <h1>Integritetspolicy</h1>
-<p class="note">Senast uppdaterad: [datum]</p>
-<div class="draft"><b>Utkast.</b> Texten ska granskas av en jurist och fyllas i innan publicering. Ta bort den här rutan när det är gjort.</div>
-
+<p class="note">Senast uppdaterad: 7 december 2026</p>
 <h2>Personuppgiftsansvarig</h2>
-<p>[namn eller företag], [organisationsnummer], [adress], info@techstage.se.</p>
+<p>Techstage AB, info@techstage.se.</p>
 
 <h2>Vilka uppgifter vi behandlar</h2>
 <ul>
 <li><b>Namn och e-postadress.</b> De uppgifter du anger när du bekräftar att du får skanna en webbplats, samt den engångskod vi skickar till din adress. Koden sparas bara i serverns minne i högst 15 minuter.</li>
 <li><b>Skannade värdnamn.</b> Det värdnamn du anger. Ett värdnamn kan vara en personuppgift om det går att koppla till en enskild person, till exempel en enskild firma.</li>
-<li><b>Historik över skanningar och koder.</b> Tidpunkt, resultat, värdnamn, namn och e-postadress för den som begärt skanningen, samt IP-adressen [välj ett alternativ: som en förkortad, hashad pseudonym, eller i klartext om du har slagit på LOG_IP=plain för att kunna svara på klagomål]. Historiken kan bara läsas av administratörer, och administratörers åtgärder loggas.</li>
+<li><b>Historik över skanningar och koder.</b> Tidpunkt, resultat, värdnamn, namn och e-postadress för den som begärt skanningen, samt IP-adressen i klartext (en IPv6-adress sparas som ett /64-prefix), för att kunna svara på klagomål och förhindra missbruk. Historiken kan bara läsas av administratörer, och administratörers åtgärder loggas.</li>
 <li><b>Teknisk standardlogg.</b> Tjänstens egen logg hos hostingleverantören innehåller inga namn eller e-postadresser, bara en hashad IP-adress, ett hashat id och resultatkoder.</li>
 <li><b>IP-adress i drift.</b> Din IP-adress hanteras tillfälligt i serverns minne för hastighetsgränser och i vår hostingleverantörs nätverkslogg.</li>
 </ul>
 <p>Vi sparar inte skanningsresultat och använder inga cookies eller analysverktyg. Webbläsaren lagrar bara ditt språkval (localStorage), och för administratörer en tillfällig inloggning som försvinner när fliken stängs (sessionStorage).</p>
 
 <h2>Varför och på vilken rättslig grund</h2>
-<p>För att tillhandahålla Tjänsten, bekräfta att användaren kontrollerar en e-postadress, upprätthålla säkerhet och förhindra missbruk, samt kunna svara på frågor och klagomål från ägare av skannade system om vem som begärt en skanning. Rättslig grund är berättigat intresse (artikel 6.1 f GDPR). [Jurist: bekräfta intresseavvägningen.]</p>
+<p>För att tillhandahålla Tjänsten, bekräfta att användaren kontrollerar en e-postadress, upprätthålla säkerhet och förhindra missbruk, samt kunna svara på frågor och klagomål från ägare av skannade system om vem som begärt en skanning. Rättslig grund är berättigat intresse (artikel 6.1 f GDPR).</p>
 
 <h2>Hur länge vi sparar uppgifterna</h2>
-<p>Historiken, inklusive namn och e-postadress, sparas i högst [30] dagar och rensas automatiskt. E-postleverantören sparar loggar över skickade meddelanden enligt sina egna regler ([antal] dagar). Hastighetsgränser i minnet nollställs automatiskt och försvinner när servern startas om.</p>
+<p>Historiken, inklusive namn och e-postadress, sparas i högst 30 dagar och rensas automatiskt. E-postleverantören sparar loggar över skickade meddelanden enligt sina egna regler. Hastighetsgränser i minnet nollställs automatiskt och försvinner när servern startas om.</p>
 
 <h2>Mottagare</h2>
-<p>Hostingleverantör: [namn och land], e-postleverantör: [namn och land, till exempel Brevo] och lagring av historik: [namn och land, till exempel Upstash], som personuppgiftsbiträden enligt biträdesavtal. DNS-frågor skickas till [DNS-resolver]. Vi säljer eller delar inte uppgifter i övrigt. Överföring utanför EU/EES sker [inte / enligt följande: …].</p>
+<p>Tjänsterna hostas i datacenter i Europa. Våra leverantörer är Render (hosting, datacenter i Frankfurt), Brevo (e-post) och Upstash (lagring av historiken, EU-region), som är personuppgiftsbiträden enligt biträdesavtal. Vi säljer eller delar inte uppgifter i övrigt. Om en leverantör i något fall behandlar uppgifter utanför EU/EES sker det med lämpliga skyddsåtgärder enligt GDPR, till exempel EU:s standardavtalsklausuler. Vid uppslagning av skannade domäner skickas DNS-frågor till publika DNS-resolvrar.</p>
 
 <h2>Dina rättigheter</h2>
 <p>Du har rätt att begära tillgång till dina uppgifter (artikel 15), rättelse (16), radering (17), begränsning av behandlingen (18) och att invända mot behandlingen (21). Kontakta oss på info@techstage.se. Vi kan behöva be dig bekräfta din identitet, till exempel genom att du svarar från den e-postadress du använde.</p>
-<p><b>Så raderar vi.</b> På begäran söker vi i historiken efter den e-postadress, IP-adress eller domän som begäran gäller och raderar träffarna permanent, normalt inom [30] dagar. Adminloggen (vem som gjort vilken åtgärd) sparas som ansvarsloggning. Uppgifter hos våra biträden (hosting, e-post, databas) raderas enligt deras rutiner. Du kan klaga hos Integritetsskyddsmyndigheten (IMY), <a href="https://www.imy.se">imy.se</a>.</p>
+<p><b>Så raderar vi.</b> På begäran söker vi i historiken efter den e-postadress, IP-adress eller domän som begäran gäller och raderar träffarna permanent, normalt inom 30 dagar. Adminloggen (vem som gjort vilken åtgärd) sparas som ansvarsloggning. Uppgifter hos våra biträden (hosting, e-post, databas) raderas enligt deras rutiner. Du kan klaga hos Integritetsskyddsmyndigheten (IMY), <a href="https://www.imy.se">imy.se</a>.</p>
 
 <h2>Säkerhet</h2>
 <p>Uppgifterna skyddas med krypterad överföring (TLS), åtkomstkontroll med engångskod via e-post för administratörer, hashning av IP-adresser i standardloggen, loggning av adminåtgärder och automatisk gallring efter lagringstiden.</p>

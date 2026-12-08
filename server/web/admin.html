@@ -175,7 +175,7 @@ const ss={get:k=>{try{return sessionStorage.getItem(k)||""}catch(e){return ""}},
 
 function toast(t,kind){const el=$("#toast");$("#toastText").textContent=t;el.className="toast "+(kind||"");el.hidden=!t;if(t&&kind==="err")el.scrollIntoView({block:"nearest"})}
 $("#toastClose").onclick=()=>toast("");
-function busy(btn,on,label){btn.disabled=on;if(label!==undefined){btn.dataset.l=btn.dataset.l||btn.textContent;btn.textContent=on?label:btn.dataset.l}}
+function busy(btn,on,label){if(btn.dataset.l===undefined)btn.dataset.l=btn.textContent;btn.disabled=on;btn.textContent=(on&&label)?label:btn.dataset.l}
 
 async function call(path,opt={}){
   const h={"Content-Type":"application/json"};if(TOKEN)h["Authorization"]="Bearer "+TOKEN;
@@ -270,7 +270,7 @@ function storageNote(s){
 async function loadHistory(){
   const j=await call("/admin/api/history?q="+encodeURIComponent($("#q").value.trim())+"&event="+encodeURIComponent($("#ev").value));
   renderHistory(j.entries);
-  $("#info").textContent=j.entries.length+" poster · sparas i "+j.retention_days+" dagar · "+storageNote(j.storage);
+  $("#info").textContent="Uppdaterad "+new Date().toLocaleTimeString("sv-SE")+". "+j.entries.length+" poster · sparas i "+j.retention_days+" dagar · "+storageNote(j.storage);
 }
 async function loadAdminLog(){const j=await call("/admin/api/history?event=admin");renderAdminLog(j.entries)}
 async function loadBlocks(){const j=await call("/admin/api/block");renderBlocks(j.items);$("#blinfo").textContent=storageNote(j.storage)}
@@ -302,11 +302,12 @@ $("#csv").onclick=async()=>{
   }catch(e){toast(e.message,"err")}finally{busy($("#csv"),false)}
 };
 
-function showTab(t){
+function showTab(t,skip){
   document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t?"true":"false"));
   for(const k of ["history","blocks","owners","gdpr","adminlog"])$("#tab-"+k).hidden=(k!==t);
-  if(t==="owners")loadOwners().catch(e=>toast(e.message,"err"));
-  if(t==="adminlog")loadAdminLog().catch(e=>toast(e.message,"err"));
+  if(skip)return;
+  const q=t==="history"?loadHistory():t==="blocks"?loadBlocks():t==="owners"?loadOwners():t==="adminlog"?loadAdminLog():null;
+  if(q)q.catch(e=>toast(e.message,"err"));
 }
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
@@ -325,7 +326,7 @@ function signOut(msg){
 async function enter(token,email){
   TOKEN=token;EMAIL=email;
   await Promise.all([loadHistory(),loadBlocks(),loadOwners()]);
-  ss.set(KT,token);ss.set(KE,email);signedIn();showTab("history");
+  ss.set(KT,token);ss.set(KE,email);signedIn();showTab("history",true);
 }
 $("#logout").onclick=()=>signOut("Du är utloggad.");
 $("#openScanner").onclick=()=>{location.href="/"};
@@ -356,6 +357,7 @@ $("#login").onclick=async()=>{
 };
 $("#tok").addEventListener("keydown",e=>{if(e.key==="Enter")$("#login").click()});
 
+for(const [ids,btn] of [[["#g-email","#g-ip","#g-host"],"#g-preview"],[["#oed","#odoms"],"#osave"]])ids.forEach(i=>$(i).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$(btn).click()}}));
 (async function init(){
   try{
     const r=await fetch("/admin/api/config");if(!r.ok)throw 0;const c=await r.json();

@@ -13,13 +13,13 @@ h1{font-size:1.8rem;margin:0 0 8px}h2{font-size:1.15rem;margin:28px 0 6px}
 a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:4px}
 .draft{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin:12px 0 20px}
 .note{color:var(--muted)}
+.notice{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:12px 0 20px}
 </style>
 </head>
 <body>
 <main>
 <p><a href="/">&larr; Till tjänsten</a></p>
 <h1>Om skannern</h1>
-<div class="draft"><b>Utkast.</b> Fyll i uppgifterna i hakparentes innan publicering och ta bort den här rutan.</div>
 <p>Den här sidan är till för dig som äger eller driver en webbplats och undrar varför du ser anslutningar från vår tjänst.</p>
 
 <h2>Vad vi gör</h2>
@@ -27,16 +27,16 @@ a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:
 
 <h2>Hur det ser ut hos dig</h2>
 <ul>
-<li>Cirka [30–40] TLS-handskakningar från en enda adress under någon halv minut, med korta pauser mellan.</li>
-<li>Avsändaradresser: [IP-adresser från hostingleverantören]. Observera att adresserna kan delas med andra tjänster hos leverantören.</li>
+<li>Cirka 30–40 TLS-handskakningar från en enda adress under någon halv minut, med korta pauser mellan.</li>
+<li>Avsändaradresser: tjänstens utgående IP-adresser hos hostingleverantören (Render, Europa). Adresserna delas med andra tjänster hos leverantören, så blockering på IP-adress kan påverka andra. Kontakta oss hellre, så lägger vi domänen på spärrlistan.</li>
 <li>Varje skanning föregås av att en användare angett namn och en e-postadress och bekräftat adressen med en engångskod. Beroende på tjänstens inställning kan adressen behöva tillhöra den skannade webbplatsens domän.</li>
 </ul>
 
 <h2>Vem har skannat min webbplats?</h2>
-<p>Vi loggar namn och e-postadress för den som begärt skanningen, tillsammans med tidpunkt, i högst [30] dagar. Är du ägare till en skannad domän kan du kontakta info@techstage.se med domän och ungefärlig tidpunkt, så lämnar vi besked i den mån dataskyddsreglerna tillåter. Observera att e-postverifieringen visar att användaren kontrollerar adressen, men inte med säkerhet att användaren äger webbplatsen. Du kan också begära att uppgifter som rör dig raderas, se <a href="/integritet.html">integritetspolicyn</a>.</p>
+<p>Vi loggar namn och e-postadress för den som begärt skanningen, tillsammans med tidpunkt, i högst 30 dagar. Är du ägare till en skannad domän kan du kontakta info@techstage.se med domän och ungefärlig tidpunkt, så lämnar vi besked i den mån dataskyddsreglerna tillåter. Observera att e-postverifieringen visar att användaren kontrollerar adressen, men inte med säkerhet att användaren äger webbplatsen. Du kan också begära att uppgifter som rör dig raderas, se <a href="/integritet.html">integritetspolicyn</a>.</p>
 
 <h2>Be oss sluta skanna din domän</h2>
-<p>Skicka ett e-postmeddelande till info@techstage.se med domänen. Vi lägger den på spärrlistan inom [2] arbetsdagar. Spärren gäller även underdomäner. Du kan också blockera adresserna ovan i din brandvägg.</p>
+<p>Skicka ett e-postmeddelande till info@techstage.se med domänen. Vi lägger den på spärrlistan inom 2 arbetsdagar. Spärren gäller även underdomäner. Du kan också blockera adresserna ovan i din brandvägg.</p>
 
 <h2>Missbruk och säkerhet</h2>
 <p>Misstänker du missbruk av tjänsten, kontakta info@techstage.se. Säkerhetsrapporter, se <a href="/.well-known/security.txt">security.txt</a>.</p>

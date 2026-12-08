@@ -98,14 +98,13 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       </div></div>
   </div>
   <p class="note" id="scanNote"></p>
-  <div id="cmd" hidden><pre id="cmdText"></pre><button id="copyCmd">Kopiera kommando</button></div>
 </section>
 
 <section class="card">
   <div class="drop" id="drop">
     <h2>Läs in CBOM-filer</h2>
     <p><b>Dra och släpp CycloneDX 1.6-filer (.json) här</b> eller välj dem från datorn.</p>
-    <p class="note">Fungerar med filer från Scan-Cbom.ps1 och andra CBOM i CycloneDX 1.6. Läs in flera filer för att jämföra endpoints. Filerna lämnar aldrig din webbläsare.</p>
+    <p class="note">Fungerar med CBOM-filer i CycloneDX 1.6. Läs in flera filer för att jämföra endpoints. Filerna lämnar aldrig din webbläsare.</p>
     <div class="row" style="justify-content:center">
       <label class="btn primary">Välj filer<input id="file" type="file" accept=".json,application/json" multiple hidden></label>
       <button id="clear">Rensa resultat</button>
@@ -154,7 +153,7 @@ const EN={
 "Läs in CBOM-filer":"Load CBOM files",
 "Dra och släpp CycloneDX 1.6-filer (.json) här":"Drag and drop CycloneDX 1.6 files (.json) here",
 "eller välj dem från datorn.":"or choose them from your computer.",
-"Fungerar med filer från Scan-Cbom.ps1 och andra CBOM i CycloneDX 1.6. Läs in flera filer för att jämföra endpoints. Filerna lämnar aldrig din webbläsare.":"Works with files from Scan-Cbom.ps1 and other CBOMs in CycloneDX 1.6. Load several files to compare endpoints. The files never leave your browser.",
+"Fungerar med CBOM-filer i CycloneDX 1.6. Läs in flera filer för att jämföra endpoints. Filerna lämnar aldrig din webbläsare.":"Works with CBOM files in CycloneDX 1.6. Load several files to compare endpoints. The files never leave your browser.",
 "Välj filer":"Choose files","Rensa resultat":"Clear results",
 "CBOM-analys, testversion. Analysen sker lokalt i webbläsaren och inga uppgifter skickas vidare. Bedömningarna är vägledning och inga garantier eller juridiska krav. Skanna endast system du har tillstånd att testa.":"CBOM-analys, test version. The analysis runs locally in the browser and no data is sent on. The assessments are guidance, not guarantees or legal requirements. Only scan systems you have permission to test.",
 "Villkor":"Terms","Integritet":"Privacy","Om skannern":"About the scanner",
@@ -222,8 +221,8 @@ const EN={
 "Trafik kan spelas in idag och dekrypteras när kvantdatorer finns (harvest now, decrypt later).":"Traffic can be recorded today and decrypted when quantum computers exist (harvest now, decrypt later).",
 "Aktivera hybrid X25519MLKEM768 (kräver TLS 1.3 och OpenSSL 3.5 eller senare, eller motsvarande i er proxy). Prioritera tjänster som skyddar data med lång sekretess.":"Enable hybrid X25519MLKEM768 (requires TLS 1.3 and OpenSSL 3.5 or later, or the equivalent in your proxy). Prioritise services that protect data with long confidentiality needs.",
 "PQC är inte testad":"PQC has not been tested",
-"Kör Scan-Cbom.ps1 med -ProbePqc (kräver OpenSSL 3.5 eller senare) för att få en bedömning.":"Run Scan-Cbom.ps1 with -ProbePqc (requires OpenSSL 3.5 or later) to get an assessment.",
-"Skanna igen med PQC-testet påslaget (kräver OpenSSL 3.5 eller senare).":"Scan again with the PQC test switched on (requires OpenSSL 3.5 or later).",
+"Den här filen saknar uppgift om hybrid PQC. Skanna webbplatsen igen med PQC-testet påslaget för att få en bedömning.":"This file has no information about hybrid PQC. Scan the website again with the PQC test switched on to get an assessment.",
+"Skanna webbplatsen igen med PQC-testet påslaget.":"Scan the website again with the PQC test switched on.",
 /* meddelanden */
 "Ange ett värdnamn, till exempel example.org.":"Enter a host name, for example example.org.",
 "Ange ett värdnamn, till exempel example.org eller example.org:8443.":"Enter a host name, for example example.org or example.org:8443.",
@@ -232,9 +231,9 @@ const EN={
 "Fyll i namn och e-postadress.":"Enter your name and email address.",
 "Skickar kod …":"Sending code …","Verifierar koden …":"Verifying the code …",
 "Ange den 6-siffriga koden.":"Enter the 6-digit code.",
-"Kör kommandot i PowerShell och läs sedan in cbom.json nedan.":"Run the command in PowerShell and then load cbom.json below.",
 "Skanningen körs lokalt på din dator. Skanna bara webbplatser du äger eller har tillstånd att testa.":"The scan runs locally on your computer. Only scan websites you own or have permission to test.",
-"En webbläsare kan inte själv göra TLS-handskakningar, så skanningen sker lokalt. Hämta CbomApp-paketet från projektets Releases-sida, dubbelklicka på CbomApp.cmd och använd sidan som öppnas på http://localhost:8787. Alternativt kör du kommandot som visas här och läser in cbom.json nedan. Skanna bara webbplatser du äger eller har tillstånd att testa.":"A browser cannot make TLS handshakes itself, so the scan runs locally. Get the CbomApp package from the project’s Releases page, double-click CbomApp.cmd and use the page that opens at http://localhost:8787. Alternatively run the command shown here and load cbom.json below. Only scan websites you own or have permission to test.",
+"Skanning är inte tillgänglig på den här adressen. Du kan läsa in CBOM-filer nedan för analys.":"Scanning is not available at this address. You can load CBOM files below for analysis.",
+"Skanning är inte tillgänglig på den här adressen. Du kan läsa in CBOM-filer nedan.":"Scanning is not available at this address. You can load CBOM files below.",
 "Skanningen körs på vår server. Innan en skanning bekräftar du ditt namn och din e-postadress med en engångskod. Port 443 skannas.":"The scan runs on our server. Before a scan you confirm your name and email address with a one-time code. Port 443 is scanned.",
 "Skanningen körs på vår server. Skanna bara webbplatser du äger eller har tillstånd att testa. Port 443 skannas.":"The scan runs on our server. Only scan websites you own or have permission to test. Port 443 is scanned.",
 "bomFormat är inte CycloneDX":"bomFormat is not CycloneDX",
@@ -406,7 +405,7 @@ const META={
  "Kvantsårbar certifikatnyckel":{r:"Inventera var RSA och ECDSA används (CBOM) och planera migrering till ML-DSA när certifikatekosystemet stöder det. Börja med nyckelutbytet.",k:["ir8547","fips204"]},
  "Hybrid PQC stöds":{k:["fips203","ir8547"]},
  "Hybrid PQC saknas":{r:"Aktivera hybrid X25519MLKEM768 (kräver TLS 1.3 och OpenSSL 3.5 eller senare, eller motsvarande i er proxy). Prioritera tjänster som skyddar data med lång sekretess.",k:["fips203","ir8547"]},
- "PQC är inte testad":{r:"Skanna igen med PQC-testet påslaget (kräver OpenSSL 3.5 eller senare).",k:["ir8547"]}
+ "PQC är inte testad":{r:"Skanna webbplatsen igen med PQC-testet påslaget.",k:["ir8547"]}
 };
 const GADD={
  "Föråldrade TLS-versioner":{k:["rivta","bsi"],g:"Ineras Anvisning kryptering (ARK_0036 v3.4, avsnitt 5.2 och 5.8.3): TLS 1.0, 1.1 och SSL ska inte användas. TLS 1.2 ska vara aktiverat och TLS 1.3 om det är tekniskt möjligt. Huvudregeln är att stänga av så många äldre protokoll som möjligt. BSI TR-02102-2 rekommenderar också bara TLS 1.2 och 1.3."},
@@ -453,7 +452,7 @@ function assess(e){
   }
   if(e.pqc==="supported") add("ok","Hybrid PQC stöds (X25519MLKEM768)","Trafiken skyddas även mot att spelas in nu och dekrypteras senare.");
   else if(e.pqc==="not-supported") add("warn","Hybrid PQC saknas","Trafik kan spelas in idag och dekrypteras när kvantdatorer finns (harvest now, decrypt later).");
-  else add("warn","PQC är inte testad","Kör Scan-Cbom.ps1 med -ProbePqc (kräver OpenSSL 3.5 eller senare) för att få en bedömning.");
+  else add("warn","PQC är inte testad","Den här filen saknar uppgift om hybrid PQC. Skanna webbplatsen igen med PQC-testet påslaget för att få en bedömning.");
   f.forEach(x=>{const m=META[x.t.replace(/\s*\(.*\)$/,"")];if(m){x.r=m.r;x.k=m.k;x.g=m.g}});
   e.f=f;
   const n=l=>f.filter(x=>x.l===l).length;
@@ -520,7 +519,7 @@ function normTarget(s){
   const m=s.match(/^([A-Za-z0-9._-]+)(?::(\d{1,5}))?$/);
   return m?m[1]+":"+(m[2]||443):null;
 }
-$("#scanNote").textContent=LOCAL?"Skanningen körs lokalt på din dator. Skanna bara webbplatser du äger eller har tillstånd att testa.":"En webbläsare kan inte själv göra TLS-handskakningar, så skanningen sker lokalt. Hämta CbomApp-paketet från projektets Releases-sida, dubbelklicka på CbomApp.cmd och använd sidan som öppnas på http://localhost:8787. Alternativt kör du kommandot som visas här och läser in cbom.json nedan. Skanna bara webbplatser du äger eller har tillstånd att testa.";
+$("#scanNote").textContent=LOCAL?"Skanningen körs lokalt på din dator. Skanna bara webbplatser du äger eller har tillstånd att testa.":"Skanning är inte tillgänglig på den här adressen. Du kan läsa in CBOM-filer nedan för analys.";
 /* ---------- Publik tjänst (backend) ---------- */
 let API=null,SESS={},PEND=null;
 let ADMTOK="",ADMMAIL="";
@@ -615,10 +614,7 @@ $("#scan").onclick=async()=>{
   const t=normTarget($("#target").value);
   if(!t){smsg("Ange ett värdnamn, till exempel example.org eller example.org:8443.",true);return}
   const pq=$("#pqc").checked;
-  if(!LOCAL){
-    $("#cmdText").textContent='.\\Scan-Cbom.ps1 -Targets "'+t+'"'+(pq?" -ProbePqc":"")+" -OutFile cbom.json";
-    $("#cmd").hidden=false;smsg("Kör kommandot i PowerShell och läs sedan in cbom.json nedan.");return;
-  }
+  if(!LOCAL){smsg("Skanning är inte tillgänglig på den här adressen. Du kan läsa in CBOM-filer nedan.",true);return}
   smsg("Skannar "+t+" …","busy");setBusy(true);
   try{
     const r=await fetch("/api/scan?target="+encodeURIComponent(t)+(pq?"&pqc=1":""));
@@ -630,7 +626,6 @@ $("#scan").onclick=async()=>{
   }catch(err){smsg("Skanningen misslyckades: "+err.message,true)}
   setBusy(false);
 };
-$("#copyCmd").onclick=()=>{const t=$("#cmdText").textContent;try{navigator.clipboard.writeText(t)}catch(e){}$("#copyCmd").textContent=tr("Kopierat")};
 $("#target").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#scan").click()}});
 $("#mCode").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#mConfirm").click()}});
 

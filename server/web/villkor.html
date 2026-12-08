@@ -13,24 +13,24 @@ h1{font-size:1.8rem;margin:0 0 8px}h2{font-size:1.15rem;margin:28px 0 6px}
 a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:4px}
 .draft{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin:12px 0 20px}
 .note{color:var(--muted)}
+.notice{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:12px 0 20px}
 </style>
 </head>
 <body>
 <main>
 <p><a href="/">&larr; Till tjänsten</a></p>
 <h1>Användarvillkor</h1>
-<p class="note">Senast uppdaterad: [datum]</p>
-<div class="draft"><b>Utkast.</b> Texten ska granskas av en jurist och fyllas i innan publicering. Ta bort den här rutan när det är gjort.</div>
-
+<p class="note">Senast uppdaterad: 7 december 2026</p>
+<p class="notice"><b>Testversion.</b> Tjänsten tillhandahålls i befintligt skick. Techstage AB tar inget ansvar för skador eller förluster som uppstår vid användning av tjänsten, i den utsträckning lagen tillåter.</p>
 <h2>1. Om tjänsten</h2>
-<p>CBOM-analys (”Tjänsten”) drivs av [namn eller företag], [organisationsnummer], [adress] (”vi”). Tjänsten analyserar TLS-konfigurationen hos publika webbplatser och ger ett resultat i formatet CycloneDX (CBOM). Tjänsten är en testversion och tillhandahålls i befintligt skick.</p>
+<p>CBOM-analys (”Tjänsten”) drivs av Techstage AB (”vi”). Tjänsten analyserar TLS-konfigurationen hos publika webbplatser och ger ett resultat i formatet CycloneDX (CBOM). Tjänsten hostas i datacenter i Europa.</p>
 
 <h2>2. Vem får skanna vad</h2>
 <p>Du får bara låta Tjänsten skanna en webbplats om du äger den eller har ägarens tillstånd. Innan en skanning anger du ditt namn och en e-postadress och bekräftar adressen med en engångskod som vi skickar. Beroende på tjänstens inställning kan adressen behöva tillhöra webbplatsens domän, eller vara godkänd för den av en administratör. Genom att skanna intygar du att uppgifterna är riktiga och att du har rätt att skanna webbplatsen. Du ansvarar för att skanningen är tillåten enligt tillämplig lag.</p>
 <p>Vi sparar ditt namn och din e-postadress i tekniska loggar, så att vi kan svara när en ägare av en skannad webbplats frågar vem som begärt skanningen. Se <a href="/integritet.html">integritetspolicyn</a>.</p>
 
 <h2>3. Vad skannern gör</h2>
-<p>Skannern gör DNS-uppslag och TLS-handskakningar mot port 443 på den publika adressen, för att läsa vilka TLS-versioner, cipher suites och certifikat servern erbjuder, samt om den stöder hybrid post-kvantkryptografi. En skanning gör ungefär [30–40] anslutningar med korta pauser. Skannern skickar inga HTTP-anrop, testar inga sårbarheter, skickar ingen felformad trafik och försöker inte komma åt data.</p>
+<p>Skannern gör DNS-uppslag och TLS-handskakningar mot port 443 på den publika adressen, för att läsa vilka TLS-versioner, cipher suites och certifikat servern erbjuder, samt om den stöder hybrid post-kvantkryptografi. En skanning gör ungefär 30–40 anslutningar med korta pauser. Skannern skickar inga HTTP-anrop, testar inga sårbarheter, skickar ingen felformad trafik och försöker inte komma åt data.</p>
 
 <h2>4. Otillåten användning</h2>
 <p>Du får inte: skanna system utan tillstånd; kringgå verifiering, hastighetsgränser eller spärrlista; belasta Tjänsten eller andra system orimligt; använda Tjänsten automatiserat i stor skala utan överenskommelse; använda resultatet för att förbereda eller genomföra angrepp; eller offentliggöra resultat om någon annans system utan dennes tillstånd.</p>
@@ -42,7 +42,7 @@ a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:
 <p>Resultatet är vägledning och ingen garanti. Det kan vara ofullständigt och speglar bara vad som kan ses utifrån vid skanningstillfället. Det är inte juridisk eller säkerhetsmässig rådgivning, och du ansvarar för beslut som du fattar utifrån det. Bedömningarna och rekommendationerna bygger på bland annat NIST, IETF, Ineras Anvisning kryptering (RIVTA ARK_0036), BSI (Tyskland), EU:s färdplan för övergången till kvantsäker kryptografi och NCSC:s (Sverige) rekommendationer. Källorna kan ändras, och de krav som gäller just din verksamhet kan skilja sig från dem.</p>
 
 <h2>7. Ansvar</h2>
-<p>Du ansvarar för skada som vi eller tredje part drabbas av genom att du skannar utan rätt eller bryter mot villkoren. [Jurist: bedöm om och hur denna klausul får formuleras.] I den utsträckning lagen tillåter ansvarar vi inte för indirekta skador eller följdskador. Det här begränsar inte vårt ansvar vid uppsåt eller grov vårdslöshet.</p>
+<p>Du ansvarar för skada som vi eller tredje part drabbas av genom att du skannar utan rätt eller bryter mot villkoren. I den utsträckning lagen tillåter ansvarar vi inte för indirekta skador eller följdskador. Det här begränsar inte vårt ansvar vid uppsåt eller grov vårdslöshet.</p>
 
 <h2>8. Personuppgifter</h2>
 <p>Hur vi behandlar personuppgifter framgår av vår <a href="/integritet.html">integritetspolicy</a>.</p>
@@ -51,7 +51,7 @@ a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:
 <p>Vi kan ändra Tjänsten och villkoren, och stänga av användare som bryter mot dem. Fortsatt användning efter en ändring innebär att du godkänner de nya villkoren.</p>
 
 <h2>10. Tillämplig lag</h2>
-<p>Svensk lag gäller. Tvister prövas av [tingsrätt], om inte tvingande regler anger annat.</p>
+<p>Svensk lag gäller. Tvister prövas av svensk allmän domstol, om inte tvingande regler anger annat.</p>
 
 <h2>11. Kontakt</h2>
 <p>info@techstage.se</p>

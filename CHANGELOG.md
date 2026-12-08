@@ -2,6 +2,10 @@
 
 ## 0.2.0
 
+- IP-adressen visas i klartext i admin-historiken (IPv6 som /64). Standardloggen har fortfarande bara hashad IP.
+- Admin: knapptexten återgår efter sökning, historik och listor uppdateras när man byter flik, och Enter startar sökning i Dataskydd och Kopplingar.
+- Villkor och integritetspolicy: utkastrutan borttagen, Techstage AB som tjänsteleverantör, testversion-förbehåll, hosting i Europa och inga platshållare kvar. Skriptet nämns inte längre i gränssnittet.
+- Strict-Transport-Security och robots.txt. Se `LAUNCH.md` för checklista före publicering.
 - **Rättat fel:** skanna-knappen gjorde ingenting efter den förra uppdateringen. Klickhanteraren hade tagits bort av misstag. Sidan testas nu i en riktig webbläsare.
 - `EMAIL_POLICY=all` (eller `alla`) slår av kravet att e-postadressen ska höra till domänen.
 - Tolerant inmatning av domäner i admin (en e-postadress eller URL tas om till domän).

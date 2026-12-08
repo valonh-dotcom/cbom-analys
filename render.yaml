@@ -31,7 +31,7 @@ services:
       - key: LOG_IDENTITY
         value: "true"          # loggar namn och e-post för spårbarhet. Se integritetspolicyn.
       - key: LOG_IP
-        value: hash            # hash = pseudonymiserad IP i logg och historik. plain = riktig IP (uppdatera integritetspolicyn)
+        value: plain           # plain = IP i klartext i historiken (IPv6 som /64). hash = pseudonymiserad. Policyn anger klartext.
       - key: RETENTION_DAYS
         value: "30"            # hur länge historiken sparas
       - key: UPSTASH_REDIS_REST_URL
