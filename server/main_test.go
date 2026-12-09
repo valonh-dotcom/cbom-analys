@@ -2,7 +2,13 @@ package main
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/json"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -33,7 +39,7 @@ func TestIsPublicIP(t *testing.T) {
 		}
 	}
 	for _, s := range []string{"127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254",
-		"100.64.0.1", "0.0.0.0", "::1", "fe80::1", "fc00::1", "::ffff:10.0.0.1", "224.0.0.1", "2002:a00:1::1"} {
+		"100.64.0.1", "0.0.0.0", "::1", "fe80::1", "fc00::1", "::ffff:10.0.0.1", "224.0.0.1", "2002:a00:1::1", "fec0::1", "64:ff9b:1::1", "192.88.99.1"} {
 		if isPublicIP(net.ParseIP(s)) {
 			t.Errorf("borde vara blockerad: %s", s)
 		}
@@ -340,5 +346,87 @@ func TestGDPRMatch(t *testing.T) {
 	}
 	if (gdprFilter{email: "anna@x.se"}).match(histEntry{Event: "admin", Email: "anna@x.se"}, nil) {
 		t.Fatal("adminloggen ska inte raderas via dataskyddsfunktionen")
+	}
+}
+
+func TestUnlimitedAndPort(t *testing.T) {
+	s := newTestServer()
+	s.cfg.adminEmails = []string{"admin@x.se"}
+	s.cfg.unlimitedEmails = []string{"vip@x.se"}
+	if !s.isUnlimited("admin@x.se") || !s.isUnlimited("vip@x.se") || s.isUnlimited("anna@x.se") {
+		t.Fatal("administratörer och UNLIMITED_EMAILS ska vara undantagna, andra inte")
+	}
+	b := buildBOM("example.org", nil, nil, "not-supported", "", scanInfo{port: 8443})
+	comps, _ := b["components"].([]obj)
+	if len(comps) != 1 || comps[0]["name"] != "example.org:8443" {
+		t.Fatalf("värdkomponenten ska ange porten: %v", comps)
+	}
+	if portOr443(0) != 443 || portOr443(8443) != 8443 {
+		t.Fatal("portOr443")
+	}
+}
+
+func TestVerifyChainSelfSigned(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: "example.org"},
+		DNSNames:     []string{"example.org"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, reason := verifyChain("example.org", []*x509.Certificate{cert}); ok || reason != "untrusted-issuer" {
+		t.Fatalf("självsignerat certifikat: ok=%v reason=%q", ok, reason)
+	}
+	if ok, reason := verifyChain("annan.org", []*x509.Certificate{cert}); ok || reason != "hostname-mismatch" {
+		t.Fatalf("fel värdnamn: ok=%v reason=%q", ok, reason)
+	}
+	if ok, reason := verifyChain("example.org", nil); ok || reason != "no-certificate" {
+		t.Fatal("tom kedja")
+	}
+	b := buildBOM("example.org", nil, nil, "not-supported", "", scanInfo{trust: "false", trustErr: "untrusted-issuer"})
+	comps, _ := b["components"].([]obj)
+	props, _ := comps[0]["properties"].([]obj)
+	found := false
+	for _, p := range props {
+		if p["name"] == "cbom-scan:cert-error" && p["value"] == "untrusted-issuer" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("cert-error saknas i CBOM")
+	}
+}
+
+func TestAdminOnlyFailuresCount(t *testing.T) {
+	s := newTestServer()
+	s.cfg.adminToken = "0123456789abcdef0123"
+	req := func(tok string) *http.Request {
+		r := httptest.NewRequest("GET", "/admin/api/history", nil)
+		r.Header.Set("Authorization", "Bearer "+tok)
+		return r
+	}
+	for i := 0; i < 200; i++ {
+		if _, ok := s.adminOK(httptest.NewRecorder(), req(s.cfg.adminToken)); !ok {
+			t.Fatalf("lyckade anrop ska inte räknas mot gränsen (anrop %d)", i)
+		}
+	}
+	for i := 0; i < 30; i++ {
+		s.adminOK(httptest.NewRecorder(), req("fel"))
+	}
+	rec := httptest.NewRecorder()
+	if _, ok := s.adminOK(rec, req(s.cfg.adminToken)); ok || rec.Code != http.StatusTooManyRequests {
+		t.Fatal("efter 30 misslyckade försök ska IP-adressen spärras en stund")
 	}
 }

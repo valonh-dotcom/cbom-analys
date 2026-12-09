@@ -21,7 +21,7 @@ services:
       - key: TRUST_PROXY_HEADER
         value: CF-Connecting-IP   # verifiera med /api/whoami, se RENDER.md
       - key: ENABLE_WHOAMI
-        value: "true"          # sätt till false (eller ta bort) när klient-IP är verifierad
+        value: "false"         # true bara vid felsökning av klient-IP (visar /api/whoami). Ska vara false i drift.
       - key: CONTACT
         value: info@techstage.se   # visas i /.well-known/security.txt
       - key: BLOCKLIST
@@ -40,6 +40,8 @@ services:
         sync: false
       - key: OWNER_MAP
         sync: false            # valfritt: kopplar e-postdomäner till domäner de får skanna, t.ex. foretag.se=tjanst1.com,tjanst2.io
+      - key: UNLIMITED_EMAILS
+        sync: false            # valfritt: adresser som slipper hastighetsgränser och e-posttak (administratörer är alltid undantagna)
       - key: ADMIN_EMAILS
         sync: false            # administratörer som loggar in på /admin.html med e-postkod, kommaseparerade
       - key: ADMIN_TOKEN

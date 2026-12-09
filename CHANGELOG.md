@@ -2,6 +2,11 @@
 
 ## 0.2.0
 
+- Granskning (Opus 5.5): certifikatkedjan och värdnamnet valideras nu (nytt fynd "Certifikatet är inte betrott"), admin-gränsen räknar bara misslyckade försök, obegränsade adresser stoppas inte av väntetiden, fler reserverade nätblock blockeras, kontrollerad nedstängning vid omstart, fler säkerhetshuvuden och `Cache-Control: no-cache` för sidorna så att uppdateringar syns direkt.
+- Nytt fynd: DHE-baserade cipher suites i TLS 1.2 (RFC 10015, juli 2026), och skärpt vägledning för suiter med RSA-nyckelutbyte och statiskt DH. Serverns Go-skanner kan inte upptäcka DHE, se `server/README.md`.
+- Uppdaterade RFC-referenser: RFC 9846 (TLS 1.3), RFC 9852 och RFC 10015 (uppdaterar RFC 9325). Övriga (RFC 8996, 7465, 5280) kontrollerade mot RFC Editor och är gällande.
+- `UNLIMITED_EMAILS` för adresser som inte begränsas. Andra portar än 443 kan skannas av administratörer.
+- Ingen localStorage längre: språkvalet sparas i sessionslagring. Integritetspolicyn har avsnitt om cookies, tredje parter och ytterligare upplysningar, och sidan har en statisk sidfot med länkar till villkor och integritet samt information vid insamling.
 - IP-adressen visas i klartext i admin-historiken (IPv6 som /64). Standardloggen har fortfarande bara hashad IP.
 - Admin: knapptexten återgår efter sökning, historik och listor uppdateras när man byter flik, och Enter startar sökning i Dataskydd och Kopplingar.
 - Villkor och integritetspolicy: utkastrutan borttagen, Techstage AB som tjänsteleverantör, testversion-förbehåll, hosting i Europa och inga platshållare kvar. Skriptet nämns inte längre i gränssnittet.

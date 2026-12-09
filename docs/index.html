@@ -80,7 +80,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <h2>Skanna en webbplats</h2>
   <p class="note" style="margin:0 0 10px">Ange ett värdnamn eller en adress. Standardport är 443.</p>
   <div class="row">
-    <input id="target" type="text" placeholder="example.org eller https://example.org:8443" aria-label="Webbplats att skanna" style="flex:1 1 280px;font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)">
+    <input id="target" type="text" placeholder="example.org" aria-label="Webbplats att skanna" style="flex:1 1 280px;font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)">
     <button class="primary" id="scan">Skanna</button>
   </div>
   <div id="status" class="status" role="status" aria-live="polite" hidden></div>
@@ -95,7 +95,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         <div class="fld" style="flex:1 1 160px"><label for="mName">Namn</label><input id="mName" class="inp" type="text" autocomplete="name" placeholder="Ditt namn" maxlength="100"></div>
         <div class="fld" style="flex:1 1 220px"><label for="mEmail">E-postadress</label><input id="mEmail" class="inp" type="email" autocomplete="email" placeholder="namn@example.org" maxlength="254"></div>
         <button class="primary" id="mSend">Skicka kod</button>
-      </div></div>
+      </div>
+      <p class="note" style="margin-top:10px">Namn och e-postadress sparas i 30 dagar och används bara för att verifiera adressen och kunna svara om en webbplatsägare frågar vem som skannat. <a href="/integritet.html" data-en="/privacy.html" target="_blank" rel="noopener">Läs integritetspolicyn</a>.</p></div>
   </div>
   <p class="note" id="scanNote"></p>
 </section>
@@ -130,7 +131,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <button type="button" id="mBack">Ändra e-postadress</button>
   </div>
 </dialog>
-<footer class="note" style="margin-top:24px">CBOM-analys, testversion. Analysen sker lokalt i webbläsaren och inga uppgifter skickas vidare. Bedömningarna är vägledning och inga garantier eller juridiska krav. Skanna endast system du har tillstånd att testa.</footer>
+<footer class="note" style="margin-top:24px">CBOM-analys, testversion. Analysen av CBOM-filer sker lokalt i webbläsaren, och skanning körs på vår server. Vi använder inga cookies. Bedömningarna är vägledning och inga garantier eller juridiska krav. Skanna endast system du har tillstånd att testa. <a href="/villkor.html" data-en="/terms.html">Villkor</a> · <a href="/integritet.html" data-en="/privacy.html">Integritet</a> · <a href="/om-skannern.html" data-en="/about-scanner.html">Om skannern</a></footer>
 </main>
 
 <script>
@@ -151,11 +152,12 @@ const EN={
 "Bekräfta med e-post":"Confirm by email","Skicka kod":"Send code","Verifiera och skanna":"Verify and scan",
 "Kopiera kommando":"Copy command","Kopierat":"Copied","Kopiera":"Copy",
 "Läs in CBOM-filer":"Load CBOM files",
+"Namn och e-postadress sparas i 30 dagar och används bara för att verifiera adressen och kunna svara om en webbplatsägare frågar vem som skannat.":"Name and email address are kept for 30 days and are only used to verify the address and to be able to answer if a website owner asks who scanned it.","Läs integritetspolicyn":"Read the privacy policy",
 "Dra och släpp CycloneDX 1.6-filer (.json) här":"Drag and drop CycloneDX 1.6 files (.json) here",
 "eller välj dem från datorn.":"or choose them from your computer.",
 "Fungerar med CBOM-filer i CycloneDX 1.6. Läs in flera filer för att jämföra endpoints. Filerna lämnar aldrig din webbläsare.":"Works with CBOM files in CycloneDX 1.6. Load several files to compare endpoints. The files never leave your browser.",
 "Välj filer":"Choose files","Rensa resultat":"Clear results",
-"CBOM-analys, testversion. Analysen sker lokalt i webbläsaren och inga uppgifter skickas vidare. Bedömningarna är vägledning och inga garantier eller juridiska krav. Skanna endast system du har tillstånd att testa.":"CBOM-analys, test version. The analysis runs locally in the browser and no data is sent on. The assessments are guidance, not guarantees or legal requirements. Only scan systems you have permission to test.",
+"CBOM-analys, testversion. Analysen av CBOM-filer sker lokalt i webbläsaren, och skanning körs på vår server. Vi använder inga cookies. Bedömningarna är vägledning och inga garantier eller juridiska krav. Skanna endast system du har tillstånd att testa.":"CBOM-analys, test version. The analysis of CBOM files runs locally in the browser, and scanning runs on our server. We do not use cookies. The assessments are guidance, not guarantees or legal requirements. Only scan systems you have permission to test.",
 "Villkor":"Terms","Integritet":"Privacy","Om skannern":"About the scanner",
 "example.org eller https://example.org:8443":"example.org or https://example.org:8443",
 "Webbplats att skanna":"Website to scan","Ditt namn":"Your name","Din e-postadress":"Your email address",
@@ -226,7 +228,8 @@ const EN={
 /* meddelanden */
 "Ange ett värdnamn, till exempel example.org.":"Enter a host name, for example example.org.",
 "Ange ett värdnamn, till exempel example.org eller example.org:8443.":"Enter a host name, for example example.org or example.org:8443.",
-"Den publika tjänsten skannar bara port 443.":"The public service only scans port 443.",
+"Den publika tjänsten skannar bara port 443. Administratörer kan skanna andra portar.":"The public service only scans port 443. Administrators can scan other ports.",
+"Bara administratörer kan skanna andra portar än 443.":"Only administrators can scan ports other than 443.","Ogiltigt portnummer.":"Invalid port number.","example.org eller example.org:8443":"example.org or example.org:8443",
 "Bekräfta att du äger webbplatsen eller har tillstånd att skanna den.":"Confirm that you own the website or have permission to scan it.",
 "Fyll i namn och e-postadress.":"Enter your name and email address.",
 "Skickar kod …":"Sending code …","Verifierar koden …":"Verifying the code …",
@@ -248,17 +251,30 @@ const EN={
 "6 siffror":"6 digits","Skicka koden igen":"Send the code again","Ändra e-postadress":"Change email address",
 "Ny kod skickad. Kolla även skräpposten.":"New code sent. Also check your spam folder.","Skannad IP":"Scanned IP",
 "Svensk och europeisk vägledning:":"Swedish and European guidance:",
+"DHE-baserade cipher suites i TLS 1.2":"DHE-based cipher suites in TLS 1.2",
+"Certifikatet är betrott":"The certificate is trusted","Certifikatet är inte betrott":"The certificate is not trusted",
+"Kedjan validerades mot betrodda rotcertifikat och certifikatet gäller för värdnamnet.":"The chain was validated against trusted root certificates and the certificate is valid for the host name.",
+"Certifikatet är inte utfärdat för det här värdnamnet. Webbläsare visar en varning.":"The certificate is not issued for this host name. Browsers show a warning.",
+"Certifikatet är inte utfärdat av en betrodd utfärdare, eller så skickar servern inte hela certifikatkedjan.":"The certificate is not issued by a trusted authority, or the server does not send the full certificate chain.",
+"Certifikatkedjan använder en signaturalgoritm som inte längre accepteras.":"The certificate chain uses a signature algorithm that is no longer accepted.",
+"Certifikatkedjan kunde inte valideras.":"The certificate chain could not be validated.",
+"Installera ett certifikat från en betrodd utfärdare som gäller för värdnamnet, och konfigurera servern att skicka hela kedjan med mellanliggande certifikat.":"Install a certificate from a trusted authority that is valid for the host name, and configure the server to send the full chain including intermediate certificates.",
+"DHE med finita fält har kända problem, till exempel att gruppen inte kan förhandlas och att små eller anpassade grupper kan missbrukas. RFC 10015 (juli 2026) förbjuder att servrar väljer sådana suiter i TLS 1.2.":"DHE over finite fields has known problems, for example that the group cannot be negotiated and that small or custom groups can be abused. RFC 10015 (July 2026) forbids servers from selecting such suites in TLS 1.2.",
+"Ta bort cipher suites som börjar på TLS_DHE_ i TLS 1.2 och använd ECDHE (till exempel TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384). Grupper med finita fält får fortfarande användas i TLS 1.3.":"Remove cipher suites starting with TLS_DHE_ in TLS 1.2 and use ECDHE (for example TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384). Finite-field groups may still be used in TLS 1.3.",
+"RFC 10015 (juli 2026): i TLS 1.2 får klienter inte erbjuda och servrar inte välja DHE-baserade cipher suites (MUST NOT). RFC 9325 sade tidigare att de inte bör användas (SHOULD NOT), och RFC 10015 har skärpt kravet.":"RFC 10015 (July 2026): in TLS 1.2, clients must not offer and servers must not select DHE-based cipher suites (MUST NOT). RFC 9325 previously said they should not be used (SHOULD NOT), and RFC 10015 has tightened the requirement.",
+"RFC 9852 (nya protokoll ska kräva TLS 1.3)":"RFC 9852 (new protocols must require TLS 1.3)",
+"RFC 10015 (utfasning av gamla nyckelutbyten i TLS 1.2)":"RFC 10015 (deprecating obsolete key exchanges in TLS 1.2)",
 "EU:s färdplan för PQC":"EU PQC roadmap","EU-rekommendation 2024/1101":"EU Recommendation 2024/1101",
 "NCSC (Sverige): kvantsäker kryptografi":"NCSC (Sweden): quantum-safe cryptography",
 "Inera/RIVTA Anvisning kryptering (ARK_0036)":"Inera/RIVTA encryption guideline (ARK_0036)","BSI TR-02102 (Tyskland)":"BSI TR-02102 (Germany)",
 "Cipher suites utan perfect forward secrecy":"Cipher suites without perfect forward secrecy",
 "Om serverns privata nyckel läcker kan tidigare inspelad trafik dekrypteras i efterhand.":"If the server’s private key leaks, previously recorded traffic can be decrypted afterwards.",
-"Ta bort suiter utan ECDHE eller DHE (till exempel de som börjar på TLS_RSA_WITH_) och använd bara suiter med perfect forward secrecy.":"Remove suites without ECDHE or DHE (for example those starting with TLS_RSA_WITH_) and only use suites with perfect forward secrecy.",
+"Ta bort suiter utan ECDHE (till exempel de som börjar på TLS_RSA_WITH_) och använd bara ECDHE-baserade suiter med perfect forward secrecy.":"Remove suites without ECDHE (for example those starting with TLS_RSA_WITH_) and only use ECDHE-based suites with perfect forward secrecy.",
 "Ineras Anvisning kryptering (ARK_0036 v3.4, avsnitt 5.2 och 5.8.3): TLS 1.0, 1.1 och SSL ska inte användas. TLS 1.2 ska vara aktiverat och TLS 1.3 om det är tekniskt möjligt. Huvudregeln är att stänga av så många äldre protokoll som möjligt. BSI TR-02102-2 rekommenderar också bara TLS 1.2 och 1.3.":"Inera’s encryption guideline (ARK_0036 v3.4, sections 5.2 and 5.8.3): TLS 1.0, 1.1 and SSL must not be used. TLS 1.2 should be enabled, and TLS 1.3 where technically possible. The main rule is to switch off as many older protocols as possible. BSI TR-02102-2 also recommends only TLS 1.2 and 1.3.",
 "Ineras Anvisning kryptering (avsnitt 5.2): TLS 1.3 är rekommenderat och ska aktiveras när det är tekniskt möjligt. TLS 1.2 är acceptabelt. BSI TR-02102-2 prioriterar TLS 1.3.":"Inera’s encryption guideline (section 5.2): TLS 1.3 is recommended and should be enabled where technically possible. TLS 1.2 is acceptable. BSI TR-02102-2 prioritises TLS 1.3.",
 "Ineras Anvisning kryptering (avsnitt 5.7.4): använd AES-GCM eller ChaCha20-Poly1305. RC4, 3DES, IDEA och DES är inte godkända. Begränsa servern till ett urval av godkända cipher suites.":"Inera’s encryption guideline (section 5.7.4): use AES-GCM or ChaCha20-Poly1305. RC4, 3DES, IDEA and DES are not approved. Limit the server to a selection of approved cipher suites.",
 "Ineras Anvisning kryptering (avsnitt 5.7.4): GCM är den rekommenderade formen. CBC bör användas med stor tvekan eftersom det är känsligt för padding oracle-attacker, och ligger på gul nivå som kräver en avvecklingsplan.":"Inera’s encryption guideline (section 5.7.4): GCM is the recommended mode. CBC should be used with great hesitation because it is vulnerable to padding oracle attacks, and is at the yellow level, which requires a phase-out plan.",
-"Ineras Anvisning kryptering (avsnitt 5.7.3 och 5.7.4): endast cipher suites med perfect forward secrecy rekommenderas, och GCM-suiter utan PFS ska avvecklas.":"Inera’s encryption guideline (sections 5.7.3 and 5.7.4): only cipher suites with perfect forward secrecy are recommended, and GCM suites without PFS should be phased out.",
+"Ineras Anvisning kryptering (avsnitt 5.7.3 och 5.7.4): endast cipher suites med perfect forward secrecy rekommenderas, och GCM-suiter utan PFS ska avvecklas. RFC 10015 (juli 2026): i TLS 1.2 får klienter inte erbjuda och servrar inte välja suiter med RSA-nyckelutbyte eller statiskt DH (MUST NOT), och statiskt ECDH bör inte användas (SHOULD NOT).":"Inera’s encryption guideline (sections 5.7.3 and 5.7.4): only cipher suites with perfect forward secrecy are recommended, and GCM suites without PFS should be phased out. RFC 10015 (July 2026): in TLS 1.2, clients must not offer and servers must not select suites with RSA key exchange or static DH (MUST NOT), and static ECDH should not be used (SHOULD NOT).",
 "BSI TR-02102-1 och -2 anger rekommenderade nyckellängder. Ineras anvisning hänvisar till FMV:s Scheme Crypto Policy och BlueKrypt för val av algoritmer och nyckellängder.":"BSI TR-02102-1 and -2 specify recommended key lengths. Inera’s guideline refers to FMV’s Scheme Crypto Policy and BlueKrypt for the choice of algorithms and key lengths.",
 "BSI TR-02102-1 och -2 anger rekommenderade kurvor och nyckellängder. Ineras anvisning hänvisar till FMV:s Scheme Crypto Policy och BlueKrypt.":"BSI TR-02102-1 and -2 specify recommended curves and key lengths. Inera’s guideline refers to FMV’s Scheme Crypto Policy and BlueKrypt.",
 "Ineras Anvisning kryptering: SHA-1 klassas som röd nivå och är inte acceptabelt.":"Inera’s encryption guideline: SHA-1 is classed at the red level and is not acceptable.",
@@ -316,7 +332,7 @@ const ENX=[
  [/^namn@(.+)$/,"name@$1"],
  [/^Skicka koden igen \((\d+) s\)$/,"Send the code again ($1 s)"],
  [/^Fel (\d+)$/,"Error $1"],
- [/^(Använd en e-postadress på webbplatsens domän, till exempel namn@(\S+)\. )?Vi skickar en engångskod till adressen\. Ditt namn och din adress sparas i vår logg så att vi kan svara om webbplatsens ägare frågar vem som skannat\.$/,m=>(m[2]?"Use an email address on the website’s domain, for example name@"+m[2]+". ":"")+"We will send a one-time code to the address. Your name and address are stored in our log so that we can answer if the website’s owner asks who scanned it."],
+ [/^(Använd en e-postadress på webbplatsens domän, till exempel namn@(\S+)\. )?Vi skickar en engångskod till adressen\.$/,m=>(m[2]?"Use an email address on the website’s domain, for example name@"+m[2]+". ":"")+"We will send a one-time code to the address."],
  [/^([^;]+(?:; [^;]+)+)$/,m=>m[1].split("; ").map(trCore).join("; ")],
  [/^(.+?) (\([^()]*\))$/,m=>EN[m[1]]!==undefined?EN[m[1]]+" "+m[2]:undefined]
 ];
@@ -357,7 +373,7 @@ function fixLinks(){
   });
 }
 function setLang(l){
-  LANG=l;try{localStorage.setItem("cbom-lang",l)}catch(e){}
+  LANG=l;try{sessionStorage.setItem("cbom-lang",l)}catch(e){}
   document.documentElement.lang=l;
   document.querySelectorAll("[data-lang]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lang===l?"true":"false"));
   fixLinks();trNode(document.body);
@@ -374,7 +390,9 @@ const REF={
  sp80052:{t:"NIST SP 800-52 Rev. 2",u:"https://csrc.nist.gov/pubs/sp/800/52/r2/final"},
  rfc8996:{t:"RFC 8996",u:"https://www.rfc-editor.org/rfc/rfc8996"},
  rfc9325:{t:"RFC 9325 (BCP 195)",u:"https://www.rfc-editor.org/rfc/rfc9325"},
- rfc8446:{t:"RFC 8446 (TLS 1.3)",u:"https://www.rfc-editor.org/rfc/rfc8446"},
+ rfc9846:{t:"RFC 9846 (TLS 1.3)",u:"https://www.rfc-editor.org/info/rfc9846/"},
+ rfc9852:{t:"RFC 9852 (nya protokoll ska kräva TLS 1.3)",u:"https://www.rfc-editor.org/info/rfc9852/"},
+ rfc10015:{t:"RFC 10015 (utfasning av gamla nyckelutbyten i TLS 1.2)",u:"https://www.rfc-editor.org/info/rfc10015/"},
  rfc7465:{t:"RFC 7465 (RC4)",u:"https://www.rfc-editor.org/rfc/rfc7465"},
  rfc5280:{t:"RFC 5280 (X.509)",u:"https://www.rfc-editor.org/rfc/rfc5280"},
  cabf:{t:"CA/Browser Forum Baseline Requirements",u:"https://cabforum.org/working-groups/server/baseline-requirements/"},
@@ -392,8 +410,8 @@ const REF={
 const META={
  "Ingen TLS-förhandling lyckades":{r:"Kontrollera att tjänsten är igång, att porten är rätt och att brandväggen släpper igenom skannern. Verifiera sedan med openssl s_client eller en annan skanner.",k:[]},
  "Föråldrade TLS-versioner":{r:"Ställ in lägsta TLS-version till 1.2 (helst bara 1.2 och 1.3) i webbserver eller lastbalanserare.",k:["rfc8996","sp80052","rfc9325"]},
- "TLS 1.3 stöds":{k:["rfc8446"]},
- "TLS 1.3 saknas":{r:"Aktivera TLS 1.3 i webbserver eller lastbalanserare. Det krävs också för hybrid PQC-nyckelutbyte.",k:["sp80052","rfc8446"]},
+ "TLS 1.3 stöds":{k:["rfc9846"]},
+ "TLS 1.3 saknas":{r:"Aktivera TLS 1.3 i webbserver eller lastbalanserare. Det krävs också för hybrid PQC-nyckelutbyte.",k:["sp80052","rfc9846"]},
  "Svag cipher suite":{r:"Ta bort RC4, 3DES, NULL, EXPORT och MD5-baserade suiter. Använd AEAD: TLS 1.3-suiter, eller TLS 1.2 med ECDHE och AES-GCM eller ChaCha20-Poly1305.",k:["rfc9325","rfc7465","sp80052"]},
  "CBC-baserad cipher suite":{r:"Sätt AEAD-suiter (AES-GCM, ChaCha20-Poly1305) först och inaktivera CBC om era klienter tillåter det.",k:["rfc9325","sp80052"]},
  "Certifikatet har gått ut":{r:"Förnya certifikatet omedelbart och automatisera förnyelsen, till exempel med ACME.",k:["rfc5280","cabf"]},
@@ -409,10 +427,13 @@ const META={
 };
 const GADD={
  "Föråldrade TLS-versioner":{k:["rivta","bsi"],g:"Ineras Anvisning kryptering (ARK_0036 v3.4, avsnitt 5.2 och 5.8.3): TLS 1.0, 1.1 och SSL ska inte användas. TLS 1.2 ska vara aktiverat och TLS 1.3 om det är tekniskt möjligt. Huvudregeln är att stänga av så många äldre protokoll som möjligt. BSI TR-02102-2 rekommenderar också bara TLS 1.2 och 1.3."},
- "TLS 1.3 saknas":{k:["rivta","bsi"],g:"Ineras Anvisning kryptering (avsnitt 5.2): TLS 1.3 är rekommenderat och ska aktiveras när det är tekniskt möjligt. TLS 1.2 är acceptabelt. BSI TR-02102-2 prioriterar TLS 1.3."},
+ "TLS 1.3 saknas":{k:["rivta","bsi","rfc9852"],g:"Ineras Anvisning kryptering (avsnitt 5.2): TLS 1.3 är rekommenderat och ska aktiveras när det är tekniskt möjligt. TLS 1.2 är acceptabelt. BSI TR-02102-2 prioriterar TLS 1.3."},
  "Svag cipher suite":{k:["rivta","bsi"],g:"Ineras Anvisning kryptering (avsnitt 5.7.4): använd AES-GCM eller ChaCha20-Poly1305. RC4, 3DES, IDEA och DES är inte godkända. Begränsa servern till ett urval av godkända cipher suites."},
  "CBC-baserad cipher suite":{k:["rivta","bsi"],g:"Ineras Anvisning kryptering (avsnitt 5.7.4): GCM är den rekommenderade formen. CBC bör användas med stor tvekan eftersom det är känsligt för padding oracle-attacker, och ligger på gul nivå som kräver en avvecklingsplan."},
- "Cipher suites utan perfect forward secrecy":{k:["rivta","rfc9325","bsi","sp80052"],r:"Ta bort suiter utan ECDHE eller DHE (till exempel de som börjar på TLS_RSA_WITH_) och använd bara suiter med perfect forward secrecy.",g:"Ineras Anvisning kryptering (avsnitt 5.7.3 och 5.7.4): endast cipher suites med perfect forward secrecy rekommenderas, och GCM-suiter utan PFS ska avvecklas."},
+ "Cipher suites utan perfect forward secrecy":{k:["rivta","rfc9325","rfc10015","bsi","sp80052"],r:"Ta bort suiter utan ECDHE (till exempel de som börjar på TLS_RSA_WITH_) och använd bara ECDHE-baserade suiter med perfect forward secrecy.",g:"Ineras Anvisning kryptering (avsnitt 5.7.3 och 5.7.4): endast cipher suites med perfect forward secrecy rekommenderas, och GCM-suiter utan PFS ska avvecklas. RFC 10015 (juli 2026): i TLS 1.2 får klienter inte erbjuda och servrar inte välja suiter med RSA-nyckelutbyte eller statiskt DH (MUST NOT), och statiskt ECDH bör inte användas (SHOULD NOT)."},
+ "Certifikatet är inte betrott":{k:["rfc5280","cabf"],r:"Installera ett certifikat från en betrodd utfärdare som gäller för värdnamnet, och konfigurera servern att skicka hela kedjan med mellanliggande certifikat."},
+ "Certifikatet är betrott":{k:["rfc5280"]},
+ "DHE-baserade cipher suites i TLS 1.2":{k:["rfc10015","rfc9325"],r:"Ta bort cipher suites som börjar på TLS_DHE_ i TLS 1.2 och använd ECDHE (till exempel TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384). Grupper med finita fält får fortfarande användas i TLS 1.3.",g:"RFC 10015 (juli 2026): i TLS 1.2 får klienter inte erbjuda och servrar inte välja DHE-baserade cipher suites (MUST NOT). RFC 9325 sade tidigare att de inte bör användas (SHOULD NOT), och RFC 10015 har skärpt kravet."},
  "För kort RSA-nyckel":{k:["bsi"],g:"BSI TR-02102-1 och -2 anger rekommenderade nyckellängder. Ineras anvisning hänvisar till FMV:s Scheme Crypto Policy och BlueKrypt för val av algoritmer och nyckellängder."},
  "För kort EC-nyckel":{k:["bsi"],g:"BSI TR-02102-1 och -2 anger rekommenderade kurvor och nyckellängder. Ineras anvisning hänvisar till FMV:s Scheme Crypto Policy och BlueKrypt."},
  "Svag signaturalgoritm":{k:["rivta"],g:"Ineras Anvisning kryptering: SHA-1 klassas som röd nivå och är inte acceptabelt."},
@@ -436,6 +457,7 @@ function assess(e){
     if(/RC4|3DES|NULL|EXPORT|MD5/i.test(ci)) add("bad","Svag cipher suite","Minst en förhandlad suite använder en algoritm som anses bruten eller för svag.");
     else if(/CBC/i.test(ci)) add("warn","CBC-baserad cipher suite","CBC-suiter är känsliga för padding-attacker. Föredra AEAD som AES-GCM eller ChaCha20.");
     if(/TLS_RSA_WITH_|TLS_ECDH_(RSA|ECDSA)_|TLS_DH_(RSA|DSS)_/.test(ci)) add("warn","Cipher suites utan perfect forward secrecy","Om serverns privata nyckel läcker kan tidigare inspelad trafik dekrypteras i efterhand.");
+    if(/TLS_DHE_|TLS_PSK_DHE_/.test((e.protos.find(p=>p.v==="1.2")||{}).cipher||"")) add("warn","DHE-baserade cipher suites i TLS 1.2","DHE med finita fält har kända problem, till exempel att gruppen inte kan förhandlas och att små eller anpassade grupper kan missbrukas. RFC 10015 (juli 2026) förbjuder att servrar väljer sådana suiter i TLS 1.2.");
   }
   const c=e.cert;
   if(c){
@@ -450,6 +472,8 @@ function assess(e){
     if(/sha1|md5/i.test(c.sig)) add("bad","Svag signaturalgoritm ("+c.sig+")","SHA-1 och MD5 är kollisionsbrutna och accepteras inte av moderna klienter.");
     if(c.qv) add("info","Kvantsårbar certifikatnyckel","RSA och ECDSA kan brytas av en framtida kvantdator. Signaturer är mindre brådskande än nyckelutbyte, men planera migrering.");
   }
+  if(e.certTrust==="true") add("ok","Certifikatet är betrott","Kedjan validerades mot betrodda rotcertifikat och certifikatet gäller för värdnamnet.");
+  else if(e.certTrust==="false"&&e.certErr!=="expired") add("bad","Certifikatet är inte betrott",{"hostname-mismatch":"Certifikatet är inte utfärdat för det här värdnamnet. Webbläsare visar en varning.","untrusted-issuer":"Certifikatet är inte utfärdat av en betrodd utfärdare, eller så skickar servern inte hela certifikatkedjan.","insecure-algorithm":"Certifikatkedjan använder en signaturalgoritm som inte längre accepteras."}[e.certErr]||"Certifikatkedjan kunde inte valideras.");
   if(e.pqc==="supported") add("ok","Hybrid PQC stöds (X25519MLKEM768)","Trafiken skyddas även mot att spelas in nu och dekrypteras senare.");
   else if(e.pqc==="not-supported") add("warn","Hybrid PQC saknas","Trafik kan spelas in idag och dekrypteras när kvantdatorer finns (harvest now, decrypt later).");
   else add("warn","PQC är inte testad","Den här filen saknar uppgift om hybrid PQC. Skanna webbplatsen igen med PQC-testet påslaget för att få en bedömning.");
@@ -474,10 +498,10 @@ function parseBom(bom,src){
     if(cp){
       const sig=by[cp.signatureAlgorithmRef]||{},k=by[cp.subjectPublicKeyRef]||{};
       const kp=(k.cryptoProperties||{}).relatedCryptoMaterialProperties||{},ka=by[kp.algorithmRef]||{};
-      cert={subject:cp.subjectName,issuer:cp.issuerName,from:cp.notValidBefore||"",to:cp.notValidAfter||"",sig:sig.name||"okänd",key:ka.name||"okänd",bits:kp.size,qv:P(ka,"cbom-scan:quantum-vulnerable")==="true"};
+      cert={subject:String(cp.subjectName||""),issuer:String(cp.issuerName||""),from:String(cp.notValidBefore||""),to:String(cp.notValidAfter||""),sig:String(sig.name||"okänd"),key:String(ka.name||"okänd"),bits:Number(kp.size)||0,qv:P(ka,"cbom-scan:quantum-vulnerable")==="true"};
     }
     const tls=(P(h,"cbom-scan:tls-versions")||"").split(",").filter(Boolean);
-    const e={id:src+"|"+h.name,name:h.name,src,tls,legacy:P(h,"cbom-scan:legacy-tls")==="true"||tls.some(v=>v<"1.2"),pqc:P(h,"cbom-scan:pqc-hybrid-kex")||"not-tested",ip:P(h,"cbom-scan:ip")||"",ipv:P(h,"cbom-scan:ip-version")||"",protos,cert,algos:rs.filter(c=>at(c)==="algorithm"),raw:[h,...rs]};
+    const e={id:src+"|"+h.name,name:h.name,src,tls,legacy:P(h,"cbom-scan:legacy-tls")==="true"||tls.some(v=>v<"1.2"),pqc:P(h,"cbom-scan:pqc-hybrid-kex")||"not-tested",ip:P(h,"cbom-scan:ip")||"",ipv:P(h,"cbom-scan:ip-version")||"",certTrust:P(h,"cbom-scan:cert-trusted")||"",certErr:P(h,"cbom-scan:cert-error")||"",protos,cert,algos:rs.filter(c=>at(c)==="algorithm"),raw:[h,...rs]};
     assess(e);return e;
   });
 }
@@ -524,8 +548,8 @@ $("#scanNote").textContent=LOCAL?"Skanningen körs lokalt på din dator. Skanna 
 let API=null,SESS={},PEND=null;
 let ADMTOK="",ADMMAIL="";
 try{ADMTOK=sessionStorage.getItem("cbom-admin-token")||"";ADMMAIL=sessionStorage.getItem("cbom-admin-email")||""}catch(e){}
-function adminLogout(){ADMTOK="";ADMMAIL="";try{sessionStorage.removeItem("cbom-admin-token");sessionStorage.removeItem("cbom-admin-email")}catch(e){}$("#adminBar").hidden=true;$("#consent").closest("p").hidden=false}
-function showAdminBar(){if(!ADMTOK)return;$("#adminBar").hidden=false;$("#adminMail").textContent=ADMMAIL;$("#consent").closest("p").hidden=true;trNode($("#adminBar"))}
+function adminLogout(){ADMTOK="";ADMMAIL="";try{sessionStorage.removeItem("cbom-admin-token");sessionStorage.removeItem("cbom-admin-email")}catch(e){}$("#adminBar").hidden=true;$("#consent").closest("p").hidden=false;$("#target").dataset.svplaceholder="example.org";trNode(document.querySelector("main"))}
+function showAdminBar(){if(!ADMTOK)return;$("#adminBar").hidden=false;$("#adminMail").textContent=ADMMAIL;$("#consent").closest("p").hidden=true;$("#target").dataset.svplaceholder="example.org eller example.org:8443";trNode(document.querySelector("main"))}
 async function post(url,body){
   const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   let j={};try{j=await r.json()}catch(e){}
@@ -535,7 +559,7 @@ try{fetch("/api/config").then(r=>r.ok?r.json():null).then(j=>{
   if(!j||!j.mode)return;API=j;showAdminBar();
   $("#pqc").closest("p").hidden=true;$("#apiBox").hidden=false;
   $("#scanNote").textContent=j.mode==="email"?"Skanningen körs på vår server. Innan en skanning bekräftar du ditt namn och din e-postadress med en engångskod. Port 443 skannas.":"Skanningen körs på vår server. Skanna bara webbplatser du äger eller har tillstånd att testa. Port 443 skannas.";
-  document.querySelector("footer").insertAdjacentHTML("beforeend",' <a href="/villkor.html" data-en="/terms.html">Villkor</a> · <a href="/integritet.html" data-en="/privacy.html">Integritet</a> · <a href="/om-skannern.html" data-en="/about-scanner.html">Om skannern</a>');fixLinks();trNode(document.querySelector("footer"));trNode($("#scanNote"));
+  fixLinks();trNode($("#scanNote"));
 }).catch(()=>{})}catch(e){}
 function dmsg(t,k){show($("#dlgStatus"),t,k)}
 let RS=null;
@@ -547,18 +571,18 @@ function showMail(h){
   if(LASTMAIL!==h){$("#mEmail").value="";$("#mCode").value="";LASTMAIL=h}
   $("#mailBox").hidden=false;closeDlg();
   $("#mEmail").dataset.svplaceholder="namn@"+h;
-  $("#mailHint").textContent=(API&&API.email_policy==="domain"?"Använd en e-postadress på webbplatsens domän, till exempel namn@"+h+". ":"")+"Vi skickar en engångskod till adressen. Ditt namn och din adress sparas i vår logg så att vi kan svara om webbplatsens ägare frågar vem som skannat.";
+  $("#mailHint").textContent=(API&&API.email_policy==="domain"?"Använd en e-postadress på webbplatsens domän, till exempel namn@"+h+". ":"")+"Vi skickar en engångskod till adressen.";
   trNode($("#mailBox"));$("#mName").focus();
 }
 async function apiScan(){
   const raw=normTarget($("#target").value);
   if(!raw){smsg("Ange ett värdnamn, till exempel example.org.",true);return}
   const [h,p]=raw.split(":");
-  if(p!=="443"){smsg("Den publika tjänsten skannar bara port 443.",true);return}
+  if(p!=="443"&&!ADMTOK){smsg("Den publika tjänsten skannar bara port 443. Administratörer kan skanna andra portar.",true);return}
   if(!ADMTOK&&!$("#consent").checked){smsg("Bekräfta att du äger webbplatsen eller har tillstånd att skanna den.",true);return}
   $("#mailBox").hidden=true;smsg("Skannar "+h+" … det tar vanligtvis 20–40 sekunder. Lämna inte sidan.","busy");setBusy(true);
   try{
-    const res=await post("/api/scan",{host:h,token:ADMTOK||SESS[h]||""});
+    const res=await post("/api/scan",{host:h,port:+p,token:ADMTOK||SESS[h]||""});
     if(!res.ok){
       if(res.j.code==="email_required"&&ADMTOK){adminLogout();smsg("Admin-sessionen har gått ut. Logga in som admin igen, eller bekräfta med e-post.",true);return}
       if(res.j.code==="email_required"){PEND={host:h};showMail(h);smsg("Bekräfta din e-postadress för att skanna "+h+".");return}
@@ -727,7 +751,7 @@ function doExport(k,id){
 }
 $("#adminOut").onclick=()=>{adminLogout();smsg("Du är utloggad som admin.")};
 document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
-(function(){let l="";try{l=localStorage.getItem("cbom-lang")||""}catch(e){}
+(function(){let l="";try{l=sessionStorage.getItem("cbom-lang")||""}catch(e){}
   if(l!=="sv"&&l!=="en")l=(navigator.language||"").toLowerCase().startsWith("sv")?"sv":"en";
   setLang(l)})();
 </script>

@@ -41,8 +41,7 @@ Köra på Render: se [../RENDER.md](../RENDER.md).
 | `OWNER_MAP` | tom | Kopplar e-postdomäner till domäner de får skanna trots att adressen inte är på domänen. Format: `foretag.se=tjanst1.com,tjanst2.io;annat.se=x.org`. Kan även hanteras på admin-sidan (fliken Godkända kopplingar). |
 | `BREVO_API_KEY`, `MAIL_FROM` | (krävs i läge `email`) | API-nyckel och verifierad avsändaradress hos Brevo. `MAIL_FROM_NAME` anger avsändarnamn. |
 | `MAIL_PROVIDER` | tom | `log` skriver koden i loggen i stället för att skicka e-post. **Endast för test.** |
-| `MAIL_DAILY_CAP` | `200` | Högsta antal e-postmeddelanden per dygn. |
-| `LOG_IDENTITY` | `true` | Loggar namn och e-post för den som begärt en skanning (spårbarhet). |
+\1| `UNLIMITED_EMAILS` | tom | E-postadresser (kommaseparerade) som inte begränsas av hastighetsgränser, e-posttaket (`MAIL_DAILY_CAP`) eller väntetid vid skanning. Administratörer (`ADMIN_EMAILS`) är alltid undantagna. |\n| `LOG_IDENTITY` | `true` | Loggar namn och e-post för den som begärt en skanning (spårbarhet). |
 | `LOG_IP` | `plain` | `plain`: IP-adressen sparas i klartext i historiken (IPv6 som /64), så att du kan se och spåra den. `hash`: pseudonymiserad. Standardloggen (stdout) har alltid hashad IP. Integritetspolicyn anger klartext, så uppdatera den om du väljer `hash`. |
 | `RETENTION_DAYS` | `30` | Hur länge historiken sparas. Äldre poster rensas automatiskt. |
 | `HISTORY_FILE` | tom | Fil där historiken sparas (JSON-rader). Utan fil finns historiken bara i minnet och försvinner vid omstart. Kräver en disk på Render. |
@@ -79,6 +78,12 @@ Skydd mot missbruk av e-postutskicket: namnfältet tillåter bara bokstäver och
 - **Historiken** (Upstash, fil eller minne) är den enda platsen med namn, e-post och IP. Den rensas automatiskt efter `RETENTION_DAYS` (standard 30).
 - **Radera eller ta fram uppgifter:** admin-sidan, fliken **Dataskydd**. Sök på e-post, IP-adress (klartext eller hash) och/eller domän, ladda ner träffarna som CSV (utdrag) eller radera dem permanent. Raderingen gäller även väntande koder i minnet. Adminloggen raderas inte (ansvarsloggning) och raderingen loggas utan personuppgifter.
 - Se `GDPR.md` för förteckning över vilka uppgifter som lagras, rutin för begäranden och punkter som en jurist bör bekräfta.
+
+## Begränsningar i serverns skanning
+
+Certifikatkedjan valideras mot rotcertifikaten i serverns container (Debian/distroless) och mot värdnamnet. Resultatet sparas som `cbom-scan:cert-trusted` och, vid fel, `cbom-scan:cert-error` (`hostname-mismatch`, `untrusted-issuer`, `insecure-algorithm`, `expired`).
+
+Go:s TLS-bibliotek kan inte erbjuda DHE-baserade cipher suites (finita fält) eller statiskt DH och ECDH. Serverns egen skanning kan därför upptäcka RSA-nyckelutbyte (`TLS_RSA_…`) men inte DHE. Fyndet om DHE i TLS 1.2 (RFC 10015) visas bara för CBOM-filer från en annan skanner som listar sådana suiter.
 
 ## Skydd som finns inbyggda
 

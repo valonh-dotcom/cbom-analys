@@ -30,7 +30,7 @@ a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:
 <p>We store your name and email address in technical logs so that we can answer when the owner of a scanned website asks who requested the scan. See the <a href="/privacy.html">privacy policy</a>.</p>
 
 <h2>3. What the scanner does</h2>
-<p>The scanner performs DNS lookups and TLS handshakes against port 443 on the public address, to read which TLS versions, cipher suites and certificates the server offers and whether it supports hybrid post-quantum cryptography. A scan makes roughly 30–40 connections with short pauses. The scanner sends no HTTP requests, tests no vulnerabilities, sends no malformed traffic and does not try to access data.</p>
+<p>The scanner performs DNS lookups and TLS handshakes against port 443 (the default) on the public address, to read which TLS versions, cipher suites and certificates the server offers and whether it supports hybrid post-quantum cryptography. A scan makes roughly 30–40 connections with short pauses. The scanner sends no HTTP requests, tests no vulnerabilities, sends no malformed traffic and does not try to access data. Ports other than 443 can only be scanned by the service’s administrators.</p>
 
 <h2>4. Prohibited use</h2>
 <p>You must not: scan systems without permission; bypass verification, rate limits or the blocklist; place an unreasonable load on the Service or other systems; use the Service in automated, large-scale ways without agreement; use the result to prepare or carry out attacks; or publish results about someone else’s system without their permission.</p>

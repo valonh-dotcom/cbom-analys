@@ -36,11 +36,13 @@ import (
 	"net/mail"
 	"net/url"
 	"os"
+	"os/signal"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -83,6 +85,7 @@ type config struct {
 	upstashURL    string
 	upstashToken  string
 	ownerMap      map[string][]string
+	unlimitedEmails []string
 }
 
 func env(key, def string) string {
@@ -136,6 +139,7 @@ func loadConfig() config {
 		upstashURL:    strings.TrimRight(os.Getenv("UPSTASH_REDIS_REST_URL"), "/"),
 		upstashToken:  os.Getenv("UPSTASH_REDIS_REST_TOKEN"),
 		ownerMap:      parseOwnerMap(os.Getenv("OWNER_MAP")),
+		unlimitedEmails: parseList(os.Getenv("UNLIMITED_EMAILS")),
 	}
 	if c.addr == "" {
 		// Render och liknande plattformar anger porten i PORT.
@@ -156,6 +160,11 @@ func loadConfig() config {
 	}
 	if c.upstashURL != "" && !strings.HasPrefix(c.upstashURL, "https://") {
 		log.Fatal("UPSTASH_REDIS_REST_URL måste börja med https://")
+	}
+	for _, e := range c.unlimitedEmails {
+		if !strings.Contains(e, "@") {
+			log.Fatalf("UNLIMITED_EMAILS innehåller en ogiltig adress: %q", e)
+		}
 	}
 	for _, e := range c.adminEmails {
 		if !strings.Contains(e, "@") {
@@ -221,8 +230,8 @@ var blockedNets = func() []*net.IPNet {
 	cidrs := []string{
 		"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
 		"172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.168.0.0/16", "198.18.0.0/15",
-		"198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4",
-		"::/128", "::1/128", "64:ff9b::/96", "100::/64", "2001::/32", "2001:db8::/32",
+		"198.51.100.0/24", "203.0.113.0/24", "192.88.99.0/24", "224.0.0.0/4", "240.0.0.0/4",
+		"::/128", "::1/128", "64:ff9b::/96", "64:ff9b:1::/48", "100::/64", "fec0::/10", "2001::/32", "2001:db8::/32",
 		"2002::/16", "fc00::/7", "fe80::/10", "ff00::/8",
 	}
 	var out []*net.IPNet
@@ -771,6 +780,11 @@ func (s *server) cooldownLeft(hostKey string) time.Duration {
 	return 0
 }
 
+// isUnlimited: administratörer och adresser i UNLIMITED_EMAILS slipper hastighetsgränser och e-posttak.
+func (s *server) isUnlimited(email string) bool {
+	return s.isAdminEmail(email) || hasStr(s.cfg.unlimitedEmails, email)
+}
+
 func (s *server) isAdminEmail(email string) bool {
 	for _, a := range s.cfg.adminEmails {
 		if a == email {
@@ -783,8 +797,14 @@ func (s *server) isAdminEmail(email string) bool {
 // adminOK godkänner antingen den äldre ADMIN_TOKEN eller en inloggningssession för en adress i ADMIN_EMAILS.
 // Returnerar vem som är inloggad ("token" eller e-postadressen).
 func (s *server) adminOK(w http.ResponseWriter, r *http.Request) (string, bool) {
-	if !s.allowN("admin:"+s.hashIP(s.clientIP(r)), 120, time.Hour) {
-		writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många försök.")
+	// Bara misslyckade försök räknas, så att en inloggad administratör inte låses ute av vanlig användning.
+	failKey := "adminfail:" + s.hashIP(s.clientIP(r))
+	s.mu.Lock()
+	s.rl[failKey] = recent(s.rl[failKey], time.Hour)
+	tooMany := len(s.rl[failKey]) >= 30
+	s.mu.Unlock()
+	if tooMany {
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många misslyckade försök. Försök igen senare.")
 		return "", false
 	}
 	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -796,6 +816,9 @@ func (s *server) adminOK(w http.ResponseWriter, r *http.Request) (string, bool) 
 			return ss.Email, true
 		}
 	}
+	s.mu.Lock()
+	s.rl[failKey] = append(s.rl[failKey], time.Now())
+	s.mu.Unlock()
 	writeErr(w, http.StatusUnauthorized, "unauthorized", "Inte inloggad, eller sessionen har gått ut.")
 	return "", false
 }
@@ -841,14 +864,13 @@ func (s *server) handleAdminLoginStart(w http.ResponseWriter, r *http.Request) {
 	}
 	email := strings.ToLower(strings.TrimSpace(body.Email))
 	id := newID()
-	if s.isAdminEmail(email) && s.allowN("adminmail:"+s.mac("email:"+email)[:16], 4, time.Hour) && s.allowMailToday() {
+	if s.isAdminEmail(email) && s.allowN("adminmail:"+s.mac("email:"+email)[:16], 4, time.Hour) {
 		code := newCode()
 		ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 		defer cancel()
 		text := fmt.Sprintf("Din inloggningskod för CBOM-analys admin är: %s\n\nKoden gäller i 10 minuter. Har du inte försökt logga in kan du bortse från det här meddelandet.\n", code)
 		if err := s.mail.send(ctx, email, "Inloggningskod för CBOM-analys admin", text); err != nil {
 			log.Printf("kunde inte skicka admin-kod: %v", err)
-			s.refund()
 		} else {
 			s.mu.Lock()
 			s.pend[id] = &pending{email: email, admin: true, codeMAC: s.mac("code:" + id + ":" + code), exp: time.Now().Add(10 * time.Minute)}
@@ -1710,18 +1732,21 @@ func (s *server) handleVerifyStart(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "email_domain", msg)
 		return
 	}
-	if left := s.cooldownLeft(s.mac("host:" + host)[:16]); left > 0 {
+	exempt := s.isUnlimited(email)
+	if left := s.cooldownLeft(s.mac("host:" + host)[:16]); left > 0 && !exempt {
 		writeErr(w, http.StatusTooManyRequests, "cooldown", fmt.Sprintf("Webbplatsen skannades nyss. Försök igen om %d minuter.", int(left.Minutes())+1))
 		return
 	}
 	startKey, mailKey := "start:"+ipHash, "mail:"+s.mac("email:"+email)[:16]
-	if !s.allowN(startKey, 5, time.Hour) || !s.allowN(mailKey, 3, time.Hour) {
-		writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många begäranden om kod. Försök igen senare.")
-		return
-	}
-	if !s.allowMailToday() {
-		writeErr(w, http.StatusServiceUnavailable, "mail_cap", "Tjänsten kan inte skicka fler koder idag. Försök igen i morgon.")
-		return
+	if !exempt {
+		if !s.allowN(startKey, 5, time.Hour) || !s.allowN(mailKey, 3, time.Hour) {
+			writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många begäranden om kod. Försök igen senare.")
+			return
+		}
+		if !s.allowMailToday() {
+			writeErr(w, http.StatusServiceUnavailable, "mail_cap", "Tjänsten kan inte skicka fler koder idag. Försök igen i morgon.")
+			return
+		}
 	}
 	id, code := newID(), newCode()
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
@@ -1734,7 +1759,9 @@ func (s *server) handleVerifyStart(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.mail.send(ctx, email, subject, text); err != nil {
 		log.Printf("kunde inte skicka e-post: %v", err)
-		s.refund(startKey, mailKey) // ett misslyckat utskick ska inte räknas mot användarens gräns
+		if !exempt {
+			s.refund(startKey, mailKey) // ett misslyckat utskick ska inte räknas mot användarens gräns
+		}
 		writeErr(w, http.StatusBadGateway, "mail_failed", "Kunde inte skicka e-post just nu. Försök igen senare.")
 		return
 	}
@@ -1827,14 +1854,55 @@ type scanner struct {
 	host string
 	ips  []net.IP
 	used net.IP
+	port int
 }
 
 type scanInfo struct {
-	used net.IP
-	all  []net.IP
+	used     net.IP
+	all      []net.IP
+	port     int
+	trust    string // "true", "false" eller tom om inget certifikat
+	trustErr string
+}
+
+// verifyChain kontrollerar certifikatkedjan mot systemets rotcertifikat och att den gäller för värdnamnet.
+func verifyChain(host string, chain []*x509.Certificate) (bool, string) {
+	if len(chain) == 0 {
+		return false, "no-certificate"
+	}
+	inter := x509.NewCertPool()
+	for _, c := range chain[1:] {
+		inter.AddCert(c)
+	}
+	_, err := chain[0].Verify(x509.VerifyOptions{DNSName: host, Intermediates: inter})
+	if err == nil {
+		return true, ""
+	}
+	var invErr x509.CertificateInvalidError
+	var hostErr x509.HostnameError
+	var authErr x509.UnknownAuthorityError
+	var algErr x509.InsecureAlgorithmError
+	switch {
+	case errors.As(err, &invErr) && invErr.Reason == x509.Expired:
+		return false, "expired"
+	case errors.As(err, &hostErr):
+		return false, "hostname-mismatch"
+	case errors.As(err, &authErr):
+		return false, "untrusted-issuer"
+	case errors.As(err, &algErr):
+		return false, "insecure-algorithm"
+	}
+	return false, "invalid"
 }
 
 // dial provar adresserna i ordning (IPv4 först). När en adress fungerat används den för resten av skanningen.
+func portOr443(p int) int {
+	if p == 0 {
+		return 443
+	}
+	return p
+}
+
 func (sc *scanner) dial(ctx context.Context) (net.Conn, error) {
 	order := sc.ips
 	if sc.used != nil {
@@ -1843,7 +1911,7 @@ func (sc *scanner) dial(ctx context.Context) (net.Conn, error) {
 	var lastErr error = errors.New("inga adresser att ansluta till")
 	for _, ip := range order {
 		d := net.Dialer{Timeout: 5 * time.Second}
-		c, err := d.DialContext(ctx, "tcp", net.JoinHostPort(ip.String(), "443"))
+		c, err := d.DialContext(ctx, "tcp", net.JoinHostPort(ip.String(), strconv.Itoa(portOr443(sc.port))))
 		if err == nil {
 			sc.used = ip
 			return c, nil
@@ -1940,6 +2008,7 @@ func (sc *scanner) run(ctx context.Context) obj {
 
 	var protos []protoRes
 	var leaf *x509.Certificate
+	var chain []*x509.Certificate
 	group := ""
 	hasTLS13 := false
 
@@ -1958,6 +2027,7 @@ func (sc *scanner) run(ctx context.Context) obj {
 		}
 		if leaf == nil && len(cs.PeerCertificates) > 0 {
 			leaf = cs.PeerCertificates[0]
+			chain = cs.PeerCertificates
 		}
 		name := tls.CipherSuiteName(cs.CipherSuite)
 		suites := []string{name}
@@ -1996,11 +2066,17 @@ func (sc *scanner) run(ctx context.Context) obj {
 		}
 	}
 
-	return buildBOM(host, protos, leaf, pqc, group, scanInfo{used: sc.used, all: sc.ips})
+	info := scanInfo{used: sc.used, all: sc.ips, port: sc.port}
+	if leaf != nil {
+		ok, reason := verifyChain(host, chain)
+		info.trust, info.trustErr = strconv.FormatBool(ok), reason
+	}
+	return buildBOM(host, protos, leaf, pqc, group, info)
 }
 
 func buildBOM(host string, protos []protoRes, leaf *x509.Certificate, pqc, group string, info scanInfo) obj {
-	hostRef := "host/" + refRe.ReplaceAllString(host+"-443", "_")
+	port := portOr443(info.port)
+	hostRef := "host/" + refRe.ReplaceAllString(fmt.Sprintf("%s-%d", host, port), "_")
 	comps := []obj{}
 	deps := []string{}
 	seenRef := map[string]bool{}
@@ -2032,13 +2108,13 @@ func buildBOM(host string, protos []protoRes, leaf *x509.Certificate, pqc, group
 		if p.legacy {
 			legacy = true
 		}
-		ref := "crypto/protocol/" + refRe.ReplaceAllString(host+"-443-tls"+p.v, "_")
+		ref := "crypto/protocol/" + refRe.ReplaceAllString(fmt.Sprintf("%s-%d-tls%s", host, port, p.v), "_")
 		suites := []obj{}
 		for _, n := range p.suites {
 			suites = append(suites, obj{"name": n})
 		}
 		comps = append(comps, obj{
-			"type": "cryptographic-asset", "bom-ref": ref, "name": "TLS " + p.v + " on " + host + ":443",
+			"type": "cryptographic-asset", "bom-ref": ref, "name": fmt.Sprintf("TLS %s on %s:%d", p.v, host, port),
 			"cryptoProperties": obj{"assetType": "protocol", "protocolProperties": obj{"type": "tls", "version": p.v, "cipherSuites": suites}},
 			"properties":       []obj{prop("cbom-scan:deprecated", strconv.FormatBool(p.legacy))},
 		})
@@ -2106,6 +2182,12 @@ func buildBOM(host string, protos []protoRes, leaf *x509.Certificate, pqc, group
 	if group != "" {
 		hostProps = append(hostProps, prop("cbom-scan:negotiated-group", group))
 	}
+	if info.trust != "" {
+		hostProps = append(hostProps, prop("cbom-scan:cert-trusted", info.trust))
+		if info.trustErr != "" {
+			hostProps = append(hostProps, prop("cbom-scan:cert-error", info.trustErr))
+		}
+	}
 	if info.used != nil {
 		ver := "IPv6"
 		if info.used.To4() != nil {
@@ -2118,7 +2200,7 @@ func buildBOM(host string, protos []protoRes, leaf *x509.Certificate, pqc, group
 		}
 		hostProps = append(hostProps, prop("cbom-scan:resolved-ips", strings.Join(all, ",")))
 	}
-	comps = append(comps, obj{"type": "application", "bom-ref": hostRef, "name": host + ":443", "properties": hostProps})
+	comps = append(comps, obj{"type": "application", "bom-ref": hostRef, "name": fmt.Sprintf("%s:%d", host, port), "properties": hostProps})
 
 	return obj{
 		"bomFormat":    "CycloneDX",
@@ -2204,6 +2286,7 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Host  string `json:"host"`
 		Token string `json:"token"`
+		Port  int    `json:"port"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
@@ -2225,8 +2308,27 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 	if ss, valid := s.checkSession(body.Token, "admin"); valid && s.isAdminEmail(ss.Email) {
 		adminWho = ss.Email // administratörer slipper e-postverifiering och väntetid, men loggas
 	}
+	unlimited := adminWho != ""
+	if !unlimited {
+		if ss, valid := s.checkSession(body.Token, host); valid && s.isUnlimited(ss.Email) {
+			unlimited = true
+		}
+	}
+	port := 443
+	if body.Port != 0 && body.Port != 443 {
+		if adminWho == "" {
+			logf(host, "port_not_allowed")
+			writeErr(w, http.StatusForbidden, "port_not_allowed", "Bara administratörer kan skanna andra portar än 443.")
+			return
+		}
+		if body.Port < 1 || body.Port > 65535 {
+			writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltigt portnummer.")
+			return
+		}
+		port = body.Port
+	}
 	hk := s.mac("host:" + host)[:16]
-	if left := s.cooldownLeft(hk); left > 0 && adminWho == "" {
+	if left := s.cooldownLeft(hk); left > 0 && !unlimited {
 		logf(host, "cooldown")
 		writeErr(w, http.StatusTooManyRequests, "cooldown", fmt.Sprintf("Webbplatsen skannades nyss. Försök igen om %d minuter.", int(left.Minutes())+1))
 		return
@@ -2252,7 +2354,7 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if adminWho == "" {
+	if !unlimited {
 		if allowed, msg := s.allowScan(ipHash, hk); !allowed {
 			logf(host, "rate_limited")
 			writeErr(w, http.StatusTooManyRequests, "rate_limited", msg)
@@ -2282,7 +2384,7 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sc := &scanner{host: host, ips: targets}
+	sc := &scanner{host: host, ips: targets, port: port}
 	bom := sc.run(ctx)
 	logf(host, "ok")
 	writeJSON(w, http.StatusOK, bom)
@@ -2295,6 +2397,11 @@ func secure(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		if !strings.HasPrefix(r.URL.Path, "/api/") && !strings.HasPrefix(r.URL.Path, "/admin/api/") {
+			h.Set("Cache-Control", "no-cache") // webbläsaren hämtar alltid senaste versionen efter en uppdatering
+		}
 		if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
 			h.Set("Strict-Transport-Security", "max-age=15552000")
 		}
@@ -2393,5 +2500,17 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 	log.Printf("cbom-server lyssnar på %s (läge: %s)", cfg.addr, cfg.mode)
-	log.Fatal(srv.ListenAndServe())
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatal(err)
+		}
+	}()
+	<-ctx.Done()
+	log.Println("stänger ner, väntar på pågående skanningar ...")
+	sctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(sctx)
+	s.rewriteHistory()
 }

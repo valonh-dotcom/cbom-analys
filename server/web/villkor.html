@@ -30,7 +30,7 @@ a{color:var(--accent)}code{background:var(--line);padding:1px 5px;border-radius:
 <p>Vi sparar ditt namn och din e-postadress i tekniska loggar, så att vi kan svara när en ägare av en skannad webbplats frågar vem som begärt skanningen. Se <a href="/integritet.html">integritetspolicyn</a>.</p>
 
 <h2>3. Vad skannern gör</h2>
-<p>Skannern gör DNS-uppslag och TLS-handskakningar mot port 443 på den publika adressen, för att läsa vilka TLS-versioner, cipher suites och certifikat servern erbjuder, samt om den stöder hybrid post-kvantkryptografi. En skanning gör ungefär 30–40 anslutningar med korta pauser. Skannern skickar inga HTTP-anrop, testar inga sårbarheter, skickar ingen felformad trafik och försöker inte komma åt data.</p>
+<p>Skannern gör DNS-uppslag och TLS-handskakningar mot port 443 (som standard) på den publika adressen, för att läsa vilka TLS-versioner, cipher suites och certifikat servern erbjuder, samt om den stöder hybrid post-kvantkryptografi. En skanning gör ungefär 30–40 anslutningar med korta pauser. Skannern skickar inga HTTP-anrop, testar inga sårbarheter, skickar ingen felformad trafik och försöker inte komma åt data. Andra portar än 443 kan bara skannas av tjänstens administratörer.</p>
 
 <h2>4. Otillåten användning</h2>
 <p>Du får inte: skanna system utan tillstånd; kringgå verifiering, hastighetsgränser eller spärrlista; belasta Tjänsten eller andra system orimligt; använda Tjänsten automatiserat i stor skala utan överenskommelse; använda resultatet för att förbereda eller genomföra angrepp; eller offentliggöra resultat om någon annans system utan dennes tillstånd.</p>

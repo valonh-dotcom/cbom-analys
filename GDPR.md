@@ -13,7 +13,7 @@
 | Hastighetsgränser (hashad IP och e-post) | Serverns minne | Förhindra missbruk | Högst en timme, försvinner vid omstart |
 | Skickade e-postmeddelanden | E-postleverantören (Brevo) | Leverera koden | Enligt leverantörens regler [kontrollera] |
 | Nätverks- och förfrågningsloggar | Hostingleverantören (Render) | Drift och säkerhet | Enligt leverantörens regler [kontrollera] |
-| Språkval | Användarens webbläsare (localStorage) | Visa rätt språk | Tills användaren rensar |
+| Språkval | Användarens webbläsare (sessionStorage) | Visa rätt språk | Tills fliken stängs |
 | Adminsession | Administratörens webbläsare (sessionStorage) | Inloggning | Tills fliken stängs, högst 30 minuter |
 
 Tjänstens egen standardlogg (stdout) innehåller **inga** namn eller e-postadresser: bara hashad IP-adress, ett hashat id och resultatkoder. Skanningsresultaten sparas inte. Inga cookies används.

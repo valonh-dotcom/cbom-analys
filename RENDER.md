@@ -95,3 +95,9 @@ Spara, så startar tjänsten om. Skanningarna loggas fortfarande med namn, e-pos
 ## 12. Dataskydd och radering
 
 Admin-sidan har fliken **Dataskydd** där du hittar och raderar uppgifter om en viss e-postadress, IP-adress eller domän, och laddar ner träffarna som CSV (utdrag). Standardloggen i Render innehåller inga namn eller e-postadresser. Läs `GDPR.md` för vad som lagras var, och vad du själv behöver ordna (biträdesavtal med Render, Brevo och Upstash, och kontrollera Brevos och Renders lagringstider).
+
+## 13. ENABLE_WHOAMI, obegränsade adresser och portar
+
+- **`ENABLE_WHOAMI`:** ska vara `false` (eller tas bort) i drift. Med `true` finns sidan `/api/whoami` som visar den klient-IP servern ser. Den behövs bara första gången för att kontrollera att `TRUST_PROXY_HEADER` är rätt. Ändra värdet till `false` i Render och spara.
+- **`UNLIMITED_EMAILS`:** kommaseparerade e-postadresser som inte begränsas av hastighetsgränser, e-posttaket `MAIL_DAILY_CAP` eller väntetid vid skanning (till exempel kollegor och testkonton). Administratörer i `ADMIN_EMAILS` är alltid undantagna. Verifieringen med kod och domänkravet (`EMAIL_POLICY`) gäller fortfarande för dem.
+- **Portar:** alla användare skannar port 443. Administratörer kan skanna andra portar genom att skriva `example.org:8443` i sökfältet när de är inloggade (via **Öppna skannern** på admin-sidan).
