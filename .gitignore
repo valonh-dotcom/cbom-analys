@@ -1,0 +1,5 @@
+dist/
+cbom*.json
+*.log
+.DS_Store
+server/web/index.html
