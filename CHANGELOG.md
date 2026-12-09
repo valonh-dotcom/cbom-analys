@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+- Ny visuell profil: mörkt sidhuvud med ett punktgitter och basvektorer (ML-KEM bygger på gitter), gitterviolett som profilfärg och som markering för PQC som stöds, större rubrik med underrubrik, skanningskortet i blickfånget samt ikon. Villkor, integritet, Om skannern och admin använder samma färg.
+- UX: PQC-rutan döljs när servern skannar (servern testar alltid PQC), kortare texter utan upprepning om port 443, tydliga textfält, inläsning av filer som hopfällbar del, sammanfattning med betyg, TLS, certifikat och PQC överst i resultatet, fynd sorterade efter allvar, begripliga PQC-värden, markering av samtyckesrutan vid fel, räknare och Jämför bara vid flera endpoints, och knappen Rensa resultat visas först när det finns resultat.
 - Granskning (Opus 5.5): certifikatkedjan och värdnamnet valideras nu (nytt fynd "Certifikatet är inte betrott"), admin-gränsen räknar bara misslyckade försök, obegränsade adresser stoppas inte av väntetiden, fler reserverade nätblock blockeras, kontrollerad nedstängning vid omstart, fler säkerhetshuvuden och `Cache-Control: no-cache` för sidorna så att uppdateringar syns direkt.
 - Nytt fynd: DHE-baserade cipher suites i TLS 1.2 (RFC 10015, juli 2026), och skärpt vägledning för suiter med RSA-nyckelutbyte och statiskt DH. Serverns Go-skanner kan inte upptäcka DHE, se `server/README.md`.
 - Uppdaterade RFC-referenser: RFC 9846 (TLS 1.3), RFC 9852 och RFC 10015 (uppdaterar RFC 9325). Övriga (RFC 8996, 7465, 5280) kontrollerade mot RFC Editor och är gällande.

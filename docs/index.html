@@ -4,16 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CBOM-analys</title>
+<meta name="theme-color" content="#0f1e33">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%230f1e33%22/%3E%3Cg%20fill%3D%22%238f82ff%22%3E%3Ccircle%20cx%3D%228%22%20cy%3D%2210%22%20r%3D%222%22/%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%2210%22%20r%3D%222%22/%3E%3Ccircle%20cx%3D%2226%22%20cy%3D%2210%22%20r%3D%222%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2218%22%20r%3D%222%22/%3E%3Ccircle%20cx%3D%2221%22%20cy%3D%2218%22%20r%3D%223%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2226%22%20r%3D%222%22/%3E%3Ccircle%20cx%3D%2225%22%20cy%3D%2226%22%20r%3D%222%22/%3E%3C/g%3E%3C/svg%3E">
 <style>
-:root{--bg:#eef2f5;--panel:#fff;--ink:#14212b;--muted:#566874;--line:#d3dce3;--accent:#0b5c8a;--ok:#1b7a50;--okbg:#dff3e8;--warn:#8a5a00;--warnbg:#fbeccb;--bad:#a8231b;--badbg:#fbdcd8;--info:#4a5d6b;--infobg:#e3e9ee;color-scheme:light;
+:root{--bg:#eef1f6;--panel:#fff;--ink:#14212b;--muted:#566874;--line:#d3dce3;--accent:#4b3bd6;--hero:#0f1e33;--heroink:#f3f6fb;--herosub:#b9c4d4;--lattice:#7f70ff;--pqbg:#ece9ff;--ok:#1b7a50;--okbg:#dff3e8;--warn:#8a5a00;--warnbg:#fbeccb;--bad:#a8231b;--badbg:#fbdcd8;--info:#4a5d6b;--infobg:#e3e9ee;--fieldline:#9aabb8;color-scheme:light;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a22;--panel:#172530;--ink:#e6eef3;--muted:#98aab7;--line:#2b3d4a;--accent:#6db8e8;--ok:#6fd3a0;--okbg:#14392a;--warn:#f0c060;--warnbg:#3d2f0c;--bad:#ff9e94;--badbg:#46201c;--info:#a6b8c4;--infobg:#22313c;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0f1a22;--panel:#172530;--ink:#e6eef3;--muted:#98aab7;--line:#2b3d4a;--accent:#6db8e8;--ok:#6fd3a0;--okbg:#14392a;--warn:#f0c060;--warnbg:#3d2f0c;--bad:#ff9e94;--badbg:#46201c;--info:#a6b8c4;--infobg:#22313c;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1520;--panel:#152131;--ink:#e6eef3;--muted:#98aab7;--line:#2b3d4a;--accent:#a99cff;--hero:#0a121c;--heroink:#f3f6fb;--herosub:#a9b6c7;--lattice:#8f82ff;--pqbg:#262046;--ok:#6fd3a0;--okbg:#14392a;--warn:#f0c060;--warnbg:#3d2f0c;--bad:#ff9e94;--badbg:#46201c;--info:#a6b8c4;--infobg:#22313c;--fieldline:#4b6272;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1520;--panel:#152131;--ink:#e6eef3;--muted:#98aab7;--line:#2b3d4a;--accent:#a99cff;--hero:#0a121c;--heroink:#f3f6fb;--herosub:#a9b6c7;--lattice:#8f82ff;--pqbg:#262046;--ok:#6fd3a0;--okbg:#14392a;--warn:#f0c060;--warnbg:#3d2f0c;--bad:#ff9e94;--badbg:#46201c;--info:#a6b8c4;--infobg:#22313c;--fieldline:#4b6272;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:24px 16px 56px}
-h1{font-size:2rem;margin:0 0 4px}h2{font-size:1.15rem;margin:0 0 8px}
+main{max-width:1100px;margin:0 auto;padding:0 16px 56px}
+.hero{position:relative;overflow:hidden;background:var(--hero);color:var(--heroink);border-bottom:1px solid var(--line)}
+.hero-in{position:relative;max-width:1100px;margin:0 auto;padding:20px 16px 76px}
+.hero .tag{font-size:clamp(1.05rem,2.2vw,1.3rem);margin:10px 0 12px;color:var(--heroink);max-width:44ch;font-weight:500}
+.hero .lead{color:var(--herosub);margin:0;max-width:58ch}
+.hero .lang button{background:transparent;color:var(--heroink);border-color:rgba(255,255,255,.28)}
+.hero .lang button[aria-pressed=true]{background:var(--heroink);border-color:var(--heroink);color:var(--hero)}
+.hero .status{margin-top:16px}
+.lattice{position:absolute;top:0;right:0;height:100%;width:min(62%,700px);-webkit-mask-image:linear-gradient(90deg,transparent,#000 55%);mask-image:linear-gradient(90deg,transparent,#000 55%)}
+.lattice .pts{fill:var(--lattice);opacity:.5}
+.lattice .vec line{stroke:var(--lattice);stroke-width:2.2}
+.lattice .vec circle,.lattice .vec-head{fill:var(--lattice)}
+#scanCard{position:relative;margin-top:-44px;box-shadow:0 14px 34px -18px rgba(15,30,51,.55);border-color:transparent}
+.sum .pq{background:var(--pqbg)}.sum .pq b{color:var(--accent)}
+.pqchip{color:var(--accent);font-weight:700}
+@media (max-width:640px){.lattice{width:100%;opacity:.45}.lattice .vec{display:none}.hero-in{padding-bottom:64px}}
+h1{font-size:clamp(2.3rem,5.5vw,3.6rem);line-height:1.02;letter-spacing:-.025em;font-weight:800;margin:0}h2{font-size:1.15rem;margin:0 0 8px}
 .lead{color:var(--muted);margin:0 0 20px;max-width:60ch}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
 .drop{border:2px dashed var(--line);border-radius:8px;padding:20px;text-align:center}
@@ -65,26 +82,42 @@ button:disabled{opacity:.6;cursor:progress}
 .fld label{display:block;font-weight:700;margin:0 0 4px}.fld .inp{width:100%}
 dialog{border:1px solid var(--line);border-radius:12px;padding:20px;max-width:460px;width:calc(100% - 32px);background:var(--panel);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.55)}
-.inp{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.inp{font:inherit;padding:7px 10px;border:1px solid var(--fieldline);border-radius:6px;background:var(--panel);color:var(--ink)}
+a{color:var(--accent)}
+[hidden]{display:none!important}
+.need{outline:2px solid var(--bad);outline-offset:4px;border-radius:4px}
+details.card>summary{cursor:pointer}
+details.card>summary h2{display:inline;margin:0}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0 14px}
+.sum div{background:var(--bg);border-radius:6px;padding:8px 12px}
+.sum small{display:block;color:var(--muted);font-size:.8rem}
+.sum b{font-size:1.05rem;overflow-wrap:anywhere}
+@media (max-width:520px){.counts div{flex:1 1 0;min-width:0;padding:10px;font-size:1.5rem}.counts small{font-size:.8rem}}
 .f a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
-<main>
+<header class="hero">
+<svg class="lattice" viewBox="0 0 600 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false"><defs><marker id="arr" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 8 4 0 8z" class="vec-head"/></marker></defs><g class="pts"><circle cx="0" cy="8" r="1.7"/><circle cx="34" cy="8" r="1.7"/><circle cx="68" cy="8" r="1.7"/><circle cx="102" cy="8" r="1.7"/><circle cx="136" cy="8" r="1.7"/><circle cx="170" cy="8" r="1.7"/><circle cx="204" cy="8" r="1.7"/><circle cx="238" cy="8" r="1.7"/><circle cx="272" cy="8" r="1.7"/><circle cx="306" cy="8" r="1.7"/><circle cx="340" cy="8" r="1.7"/><circle cx="374" cy="8" r="1.7"/><circle cx="408" cy="8" r="1.7"/><circle cx="442" cy="8" r="1.7"/><circle cx="476" cy="8" r="1.7"/><circle cx="510" cy="8" r="1.7"/><circle cx="544" cy="8" r="1.7"/><circle cx="578" cy="8" r="1.7"/><circle cx="14" cy="34" r="1.7"/><circle cx="48" cy="34" r="1.7"/><circle cx="82" cy="34" r="1.7"/><circle cx="116" cy="34" r="1.7"/><circle cx="150" cy="34" r="1.7"/><circle cx="184" cy="34" r="1.7"/><circle cx="218" cy="34" r="1.7"/><circle cx="252" cy="34" r="1.7"/><circle cx="286" cy="34" r="1.7"/><circle cx="320" cy="34" r="1.7"/><circle cx="354" cy="34" r="1.7"/><circle cx="388" cy="34" r="1.7"/><circle cx="422" cy="34" r="1.7"/><circle cx="456" cy="34" r="1.7"/><circle cx="490" cy="34" r="1.7"/><circle cx="524" cy="34" r="1.7"/><circle cx="558" cy="34" r="1.7"/><circle cx="592" cy="34" r="1.7"/><circle cx="28" cy="60" r="1.7"/><circle cx="62" cy="60" r="1.7"/><circle cx="96" cy="60" r="1.7"/><circle cx="130" cy="60" r="1.7"/><circle cx="164" cy="60" r="1.7"/><circle cx="198" cy="60" r="1.7"/><circle cx="232" cy="60" r="1.7"/><circle cx="266" cy="60" r="1.7"/><circle cx="300" cy="60" r="1.7"/><circle cx="334" cy="60" r="1.7"/><circle cx="368" cy="60" r="1.7"/><circle cx="402" cy="60" r="1.7"/><circle cx="436" cy="60" r="1.7"/><circle cx="470" cy="60" r="1.7"/><circle cx="504" cy="60" r="1.7"/><circle cx="538" cy="60" r="1.7"/><circle cx="572" cy="60" r="1.7"/><circle cx="8" cy="86" r="1.7"/><circle cx="42" cy="86" r="1.7"/><circle cx="76" cy="86" r="1.7"/><circle cx="110" cy="86" r="1.7"/><circle cx="144" cy="86" r="1.7"/><circle cx="178" cy="86" r="1.7"/><circle cx="212" cy="86" r="1.7"/><circle cx="246" cy="86" r="1.7"/><circle cx="280" cy="86" r="1.7"/><circle cx="314" cy="86" r="1.7"/><circle cx="348" cy="86" r="1.7"/><circle cx="382" cy="86" r="1.7"/><circle cx="416" cy="86" r="1.7"/><circle cx="450" cy="86" r="1.7"/><circle cx="484" cy="86" r="1.7"/><circle cx="518" cy="86" r="1.7"/><circle cx="552" cy="86" r="1.7"/><circle cx="586" cy="86" r="1.7"/><circle cx="22" cy="112" r="1.7"/><circle cx="56" cy="112" r="1.7"/><circle cx="90" cy="112" r="1.7"/><circle cx="124" cy="112" r="1.7"/><circle cx="158" cy="112" r="1.7"/><circle cx="192" cy="112" r="1.7"/><circle cx="226" cy="112" r="1.7"/><circle cx="260" cy="112" r="1.7"/><circle cx="294" cy="112" r="1.7"/><circle cx="328" cy="112" r="1.7"/><circle cx="362" cy="112" r="1.7"/><circle cx="396" cy="112" r="1.7"/><circle cx="430" cy="112" r="1.7"/><circle cx="464" cy="112" r="1.7"/><circle cx="498" cy="112" r="1.7"/><circle cx="532" cy="112" r="1.7"/><circle cx="566" cy="112" r="1.7"/><circle cx="600" cy="112" r="1.7"/><circle cx="2" cy="138" r="1.7"/><circle cx="36" cy="138" r="1.7"/><circle cx="70" cy="138" r="1.7"/><circle cx="104" cy="138" r="1.7"/><circle cx="138" cy="138" r="1.7"/><circle cx="172" cy="138" r="1.7"/><circle cx="206" cy="138" r="1.7"/><circle cx="240" cy="138" r="1.7"/><circle cx="274" cy="138" r="1.7"/><circle cx="308" cy="138" r="1.7"/><circle cx="342" cy="138" r="1.7"/><circle cx="376" cy="138" r="1.7"/><circle cx="410" cy="138" r="1.7"/><circle cx="444" cy="138" r="1.7"/><circle cx="478" cy="138" r="1.7"/><circle cx="512" cy="138" r="1.7"/><circle cx="546" cy="138" r="1.7"/><circle cx="580" cy="138" r="1.7"/><circle cx="16" cy="164" r="1.7"/><circle cx="50" cy="164" r="1.7"/><circle cx="84" cy="164" r="1.7"/><circle cx="118" cy="164" r="1.7"/><circle cx="152" cy="164" r="1.7"/><circle cx="186" cy="164" r="1.7"/><circle cx="220" cy="164" r="1.7"/><circle cx="254" cy="164" r="1.7"/><circle cx="288" cy="164" r="1.7"/><circle cx="322" cy="164" r="1.7"/><circle cx="356" cy="164" r="1.7"/><circle cx="390" cy="164" r="1.7"/><circle cx="424" cy="164" r="1.7"/><circle cx="458" cy="164" r="1.7"/><circle cx="492" cy="164" r="1.7"/><circle cx="526" cy="164" r="1.7"/><circle cx="560" cy="164" r="1.7"/><circle cx="594" cy="164" r="1.7"/><circle cx="-4" cy="190" r="1.7"/><circle cx="30" cy="190" r="1.7"/><circle cx="64" cy="190" r="1.7"/><circle cx="98" cy="190" r="1.7"/><circle cx="132" cy="190" r="1.7"/><circle cx="166" cy="190" r="1.7"/><circle cx="200" cy="190" r="1.7"/><circle cx="234" cy="190" r="1.7"/><circle cx="268" cy="190" r="1.7"/><circle cx="302" cy="190" r="1.7"/><circle cx="336" cy="190" r="1.7"/><circle cx="370" cy="190" r="1.7"/><circle cx="404" cy="190" r="1.7"/><circle cx="438" cy="190" r="1.7"/><circle cx="472" cy="190" r="1.7"/><circle cx="506" cy="190" r="1.7"/><circle cx="540" cy="190" r="1.7"/><circle cx="574" cy="190" r="1.7"/><circle cx="10" cy="216" r="1.7"/><circle cx="44" cy="216" r="1.7"/><circle cx="78" cy="216" r="1.7"/><circle cx="112" cy="216" r="1.7"/><circle cx="146" cy="216" r="1.7"/><circle cx="180" cy="216" r="1.7"/><circle cx="214" cy="216" r="1.7"/><circle cx="248" cy="216" r="1.7"/><circle cx="282" cy="216" r="1.7"/><circle cx="316" cy="216" r="1.7"/><circle cx="350" cy="216" r="1.7"/><circle cx="384" cy="216" r="1.7"/><circle cx="418" cy="216" r="1.7"/><circle cx="452" cy="216" r="1.7"/><circle cx="486" cy="216" r="1.7"/><circle cx="520" cy="216" r="1.7"/><circle cx="554" cy="216" r="1.7"/><circle cx="588" cy="216" r="1.7"/><circle cx="24" cy="242" r="1.7"/><circle cx="58" cy="242" r="1.7"/><circle cx="92" cy="242" r="1.7"/><circle cx="126" cy="242" r="1.7"/><circle cx="160" cy="242" r="1.7"/><circle cx="194" cy="242" r="1.7"/><circle cx="228" cy="242" r="1.7"/><circle cx="262" cy="242" r="1.7"/><circle cx="296" cy="242" r="1.7"/><circle cx="330" cy="242" r="1.7"/><circle cx="364" cy="242" r="1.7"/><circle cx="398" cy="242" r="1.7"/><circle cx="432" cy="242" r="1.7"/><circle cx="466" cy="242" r="1.7"/><circle cx="500" cy="242" r="1.7"/><circle cx="534" cy="242" r="1.7"/><circle cx="568" cy="242" r="1.7"/><circle cx="602" cy="242" r="1.7"/><circle cx="4" cy="268" r="1.7"/><circle cx="38" cy="268" r="1.7"/><circle cx="72" cy="268" r="1.7"/><circle cx="106" cy="268" r="1.7"/><circle cx="140" cy="268" r="1.7"/><circle cx="174" cy="268" r="1.7"/><circle cx="208" cy="268" r="1.7"/><circle cx="242" cy="268" r="1.7"/><circle cx="276" cy="268" r="1.7"/><circle cx="310" cy="268" r="1.7"/><circle cx="344" cy="268" r="1.7"/><circle cx="378" cy="268" r="1.7"/><circle cx="412" cy="268" r="1.7"/><circle cx="446" cy="268" r="1.7"/><circle cx="480" cy="268" r="1.7"/><circle cx="514" cy="268" r="1.7"/><circle cx="548" cy="268" r="1.7"/><circle cx="582" cy="268" r="1.7"/><circle cx="18" cy="294" r="1.7"/><circle cx="52" cy="294" r="1.7"/><circle cx="86" cy="294" r="1.7"/><circle cx="120" cy="294" r="1.7"/><circle cx="154" cy="294" r="1.7"/><circle cx="188" cy="294" r="1.7"/><circle cx="222" cy="294" r="1.7"/><circle cx="256" cy="294" r="1.7"/><circle cx="290" cy="294" r="1.7"/><circle cx="324" cy="294" r="1.7"/><circle cx="358" cy="294" r="1.7"/><circle cx="392" cy="294" r="1.7"/><circle cx="426" cy="294" r="1.7"/><circle cx="460" cy="294" r="1.7"/><circle cx="494" cy="294" r="1.7"/><circle cx="528" cy="294" r="1.7"/><circle cx="562" cy="294" r="1.7"/><circle cx="596" cy="294" r="1.7"/></g><g class="vec"><line x1="410" y1="138" x2="478" y2="138" marker-end="url(#arr)"/><line x1="410" y1="138" x2="438" y2="190" marker-end="url(#arr)"/><circle cx="410" cy="138" r="4"/></g></svg>
+<div class="hero-in">
 <div class="lang" role="group" aria-label="Språk / Language"><button type="button" data-lang="sv" aria-pressed="true">Svenska</button><button type="button" data-lang="en" aria-pressed="false">English</button></div>
 <h1>CBOM-analys</h1>
+<p class="tag">Kryptografisk inventering och PQC‑beredskap för webbplatser</p>
 <p class="lead">Kartlägg kryptografin bakom en webbplats: TLS-versioner, certifikat och beredskap för post-kvantkryptografi (PQC). Du får en tydlig bedömning med rekommendationer och källor, och kan exportera resultatet som CycloneDX 1.6 (CBOM).</p>
 
 <div id="adminBar" class="status info" role="status" hidden><span aria-hidden="true">i</span><span class="stxt"><span>Du är inloggad som administratör</span> <b id="adminMail"></b>. <span>Skanningar kräver ingen e-postverifiering och loggas.</span> <a href="/admin.html">Till admin</a> · <button type="button" id="adminOut" class="link">Logga ut admin</button></span></div>
-<section class="card">
+</div>
+</header>
+<main>
+<section class="card" id="scanCard">
   <h2>Skanna en webbplats</h2>
-  <p class="note" style="margin:0 0 10px">Ange ett värdnamn eller en adress. Standardport är 443.</p>
+  <p class="note" style="margin:0 0 10px">Ange webbplatsens adress, till exempel example.org.</p>
   <div class="row">
-    <input id="target" type="text" placeholder="example.org" aria-label="Webbplats att skanna" style="flex:1 1 280px;font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)">
+    <input id="target" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" type="text" placeholder="example.org" aria-label="Webbplats att skanna" style="flex:1 1 280px;font:inherit;padding:7px 10px;border:1px solid var(--fieldline);border-radius:6px;background:var(--panel);color:var(--ink)">
     <button class="primary" id="scan">Skanna</button>
   </div>
   <div id="status" class="status" role="status" aria-live="polite" hidden></div>
-  <p class="row" style="margin:8px 0 0"><label><input type="checkbox" id="pqc" checked> Testa även post-kvantkryptografi (PQC) <span class="note">– kräver OpenSSL 3.5 eller senare på din dator</span></label></p>
+  <p class="row" id="pqcRow" style="margin:8px 0 0"><label><input type="checkbox" id="pqc" checked> Testa även post-kvantkryptografi (PQC) <span class="note">– kräver OpenSSL 3.5 eller senare på din dator</span></label></p>
   <div id="apiBox" hidden>
     <p style="margin:8px 0 0"><label><input type="checkbox" id="consent"> Jag äger webbplatsen eller har tillstånd att skanna den, och godkänner <a href="/villkor.html" data-en="/terms.html" target="_blank" rel="noopener">villkoren</a>.</label></p>
     <div id="mailBox" hidden class="card" style="margin:10px 0 0">
@@ -101,18 +134,18 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <p class="note" id="scanNote"></p>
 </section>
 
-<section class="card">
-  <div class="drop" id="drop">
-    <h2>Läs in CBOM-filer</h2>
+<details class="card" id="importCard" open>
+  <summary><h2>Läs in CBOM-filer</h2> <span class="note">Har du redan en CBOM-fil? Analysen sker i din webbläsare.</span></summary>
+  <div class="drop" id="drop" style="margin-top:12px">
     <p><b>Dra och släpp CycloneDX 1.6-filer (.json) här</b> eller välj dem från datorn.</p>
     <p class="note">Fungerar med CBOM-filer i CycloneDX 1.6. Läs in flera filer för att jämföra endpoints. Filerna lämnar aldrig din webbläsare.</p>
     <div class="row" style="justify-content:center">
       <label class="btn primary">Välj filer<input id="file" type="file" accept=".json,application/json" multiple hidden></label>
-      <button id="clear">Rensa resultat</button>
+      <button id="clear" hidden>Rensa resultat</button>
     </div>
     <div id="msg" class="status" role="status" aria-live="polite" hidden></div>
   </div>
-</section>
+</details>
 
 <section id="app" hidden>
   <div class="counts" id="counts"></div>
@@ -143,7 +176,7 @@ let LANG="sv";
 const EN={
 "Kartlägg kryptografin bakom en webbplats: TLS-versioner, certifikat och beredskap för post-kvantkryptografi (PQC). Du får en tydlig bedömning med rekommendationer och källor, och kan exportera resultatet som CycloneDX 1.6 (CBOM).":"Map the cryptography behind a website: TLS versions, certificates and readiness for post-quantum cryptography (PQC). You get a clear assessment with recommendations and sources, and can export the result as CycloneDX 1.6 (CBOM).",
 "Skanna en webbplats":"Scan a website",
-"Ange ett värdnamn eller en adress. Standardport är 443.":"Enter a host name or an address. The default port is 443.",
+"Ange webbplatsens adress, till exempel example.org.":"Enter the website’s address, for example example.org.",
 "Skanna":"Scan","Skannar…":"Scanning…",
 "Testa även post-kvantkryptografi (PQC)":"Also test post-quantum cryptography (PQC)",
 "– kräver OpenSSL 3.5 eller senare på din dator":"– requires OpenSSL 3.5 or later on your computer",
@@ -151,7 +184,7 @@ const EN={
 "villkoren":"terms",
 "Bekräfta med e-post":"Confirm by email","Skicka kod":"Send code","Verifiera och skanna":"Verify and scan",
 "Kopiera kommando":"Copy command","Kopierat":"Copied","Kopiera":"Copy",
-"Läs in CBOM-filer":"Load CBOM files",
+"Läs in CBOM-filer":"Load CBOM files","Kryptografisk inventering och PQC‑beredskap för webbplatser":"Cryptographic inventory and PQC readiness for websites","Har du redan en CBOM-fil? Analysen sker i din webbläsare.":"Already have a CBOM file? The analysis runs in your browser.",
 "Namn och e-postadress sparas i 30 dagar och används bara för att verifiera adressen och kunna svara om en webbplatsägare frågar vem som skannat.":"Name and email address are kept for 30 days and are only used to verify the address and to be able to answer if a website owner asks who scanned it.","Läs integritetspolicyn":"Read the privacy policy",
 "Dra och släpp CycloneDX 1.6-filer (.json) här":"Drag and drop CycloneDX 1.6 files (.json) here",
 "eller välj dem från datorn.":"or choose them from your computer.",
@@ -166,7 +199,7 @@ const EN={
 "✓ Säker":"✓ Secure","! Varning":"! Warning","✕ Osäker":"✕ Insecure","i Info":"i Info",
 "Säkra":"Secure","Bör ses över":"Review","Osäkra":"Insecure",
 "Översikt":"Overview","Detalj":"Details","Jämför":"Compare","Export":"Export",
-"Endpoints, svagast först":"Endpoints, weakest first","Betyg":"Score","Certifikat":"Certificate","utgånget":"expired",
+"Endpoints, svagast först":"Endpoints, weakest first","Stöds":"Supported","Stöds inte":"Not supported","Inte testat":"Not tested","Betyg":"Score","Certifikat":"Certificate","utgånget":"expired",
 "Kryssa i två eller fler och öppna fliken Jämför. Betyg: 100 minus 30 per osäkert fynd och 10 per varning.":"Tick two or more and open the Compare tab. Score: 100 minus 30 per insecure finding and 10 per warning.",
 "Ladda ner CBOM (CycloneDX 1.6 JSON)":"Download CBOM (CycloneDX 1.6 JSON)",
 "Rekommendation:":"Recommendation:","Referenser:":"References:",
@@ -237,8 +270,8 @@ const EN={
 "Skanningen körs lokalt på din dator. Skanna bara webbplatser du äger eller har tillstånd att testa.":"The scan runs locally on your computer. Only scan websites you own or have permission to test.",
 "Skanning är inte tillgänglig på den här adressen. Du kan läsa in CBOM-filer nedan för analys.":"Scanning is not available at this address. You can load CBOM files below for analysis.",
 "Skanning är inte tillgänglig på den här adressen. Du kan läsa in CBOM-filer nedan.":"Scanning is not available at this address. You can load CBOM files below.",
-"Skanningen körs på vår server. Innan en skanning bekräftar du ditt namn och din e-postadress med en engångskod. Port 443 skannas.":"The scan runs on our server. Before a scan you confirm your name and email address with a one-time code. Port 443 is scanned.",
-"Skanningen körs på vår server. Skanna bara webbplatser du äger eller har tillstånd att testa. Port 443 skannas.":"The scan runs on our server. Only scan websites you own or have permission to test. Port 443 is scanned.",
+"Skanningen körs på vår server, tar under en minut och testar även hybrid PQC. Innan du skannar bekräftar du namn och e-postadress med en engångskod.":"The scan runs on our server, takes less than a minute and also tests hybrid PQC. Before scanning you confirm your name and email address with a one-time code.",
+"Skanningen körs på vår server, tar under en minut och testar även hybrid PQC. Skanna bara webbplatser du äger eller har tillstånd att testa.":"The scan runs on our server, takes less than a minute and also tests hybrid PQC. Only scan websites you own or have permission to test.",
 "bomFormat är inte CycloneDX":"bomFormat is not CycloneDX",
 "Du är inloggad som administratör":"You are signed in as administrator",
 "Skanningar kräver ingen e-postverifiering och loggas.":"Scans need no email verification and are logged.",
@@ -314,7 +347,7 @@ const ENX=[
  [/^Giltigt i (\d+) dagar till\. Förnya i god tid, helst med automatisk förnyelse\.$/,"Valid for $1 more days. Renew in good time, preferably with automatic renewal."],
  [/^Går ut om (\d+) dagar \((.*)\)\.$/,"Expires in $1 days ($2)."],
  [/^går ut om (\d+) d$/,"expires in $1 d"],
- [/^Fil: ([\s\S]*)\. Betyg (\d+)\/100\. Referenserna är vägledning och inga juridiska krav\.$/,"File: $1. Score $2/100. The references are guidance, not legal requirements."],
+ [/^Källa: ([\s\S]*)\. Referenserna är vägledning och inga juridiska krav\.$/,"Source: $1. The references are guidance, not legal requirements."],
  [/^(\d{4}-\d{2}-\d{2}) till (\d{4}-\d{2}-\d{2})$/,"$1 to $2"],
  [/^Välj (.*) för jämförelse$/,"Select $1 for comparison"],
  [/^har starkast position \(betyg (\d+)\)(?:: (.*))?\.$/,m=>"has the strongest position (score "+m[1]+")"+(m[2]?": "+trList(m[2]):"")+"."],
@@ -522,7 +555,7 @@ function addBom(j,name){
   const found=parseBom(j,name);
   if(!found.length) throw Error("hittade inga värdposter (application med cbom-scan:tls-versions)");
   boms.push(j);eps.push(...found);
-  return found.length+" endpoints"+(j.specVersion!=="1.6"?" (specVersion "+j.specVersion+", väntade 1.6)":"");
+  return found.length+(found.length===1?" endpoint":" endpoints")+(j.specVersion!=="1.6"?" (specVersion "+j.specVersion+", väntade 1.6)":"");
 }
 async function load(files){
   const res=[];
@@ -534,7 +567,8 @@ const dz=$("#drop");
 dz.ondragover=e=>{e.preventDefault();dz.classList.add("over")};
 dz.ondragleave=()=>dz.classList.remove("over");
 dz.ondrop=e=>{e.preventDefault();dz.classList.remove("over");load([...e.dataTransfer.files])};
-$("#clear").onclick=()=>{boms=[];eps=[];sel.clear();cur=null;$("#app").hidden=true;msg("")};
+$("#consent").addEventListener("change",()=>$("#consent").closest("p").classList.remove("need"));
+$("#clear").onclick=()=>{boms=[];eps=[];sel.clear();cur=null;$("#app").hidden=true;$("#clear").hidden=true;msg("")};
 
 /* ---------- Skanna webbplats ---------- */
 const LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&location.protocol==="http:";
@@ -558,7 +592,8 @@ async function post(url,body){
 try{fetch("/api/config").then(r=>r.ok?r.json():null).then(j=>{
   if(!j||!j.mode)return;API=j;showAdminBar();
   $("#pqc").closest("p").hidden=true;$("#apiBox").hidden=false;
-  $("#scanNote").textContent=j.mode==="email"?"Skanningen körs på vår server. Innan en skanning bekräftar du ditt namn och din e-postadress med en engångskod. Port 443 skannas.":"Skanningen körs på vår server. Skanna bara webbplatser du äger eller har tillstånd att testa. Port 443 skannas.";
+  $("#pqcRow").hidden=true;if(!eps.length)$("#importCard").open=false;
+  $("#scanNote").textContent=j.mode==="email"?"Skanningen körs på vår server, tar under en minut och testar även hybrid PQC. Innan du skannar bekräftar du namn och e-postadress med en engångskod.":"Skanningen körs på vår server, tar under en minut och testar även hybrid PQC. Skanna bara webbplatser du äger eller har tillstånd att testa.";
   fixLinks();trNode($("#scanNote"));
 }).catch(()=>{})}catch(e){}
 function dmsg(t,k){show($("#dlgStatus"),t,k)}
@@ -579,7 +614,7 @@ async function apiScan(){
   if(!raw){smsg("Ange ett värdnamn, till exempel example.org.",true);return}
   const [h,p]=raw.split(":");
   if(p!=="443"&&!ADMTOK){smsg("Den publika tjänsten skannar bara port 443. Administratörer kan skanna andra portar.",true);return}
-  if(!ADMTOK&&!$("#consent").checked){smsg("Bekräfta att du äger webbplatsen eller har tillstånd att skanna den.",true);return}
+  if(!ADMTOK&&!$("#consent").checked){smsg("Bekräfta att du äger webbplatsen eller har tillstånd att skanna den.",true);$("#consent").closest("p").classList.add("need");$("#consent").focus();return}
   $("#mailBox").hidden=true;smsg("Skannar "+h+" … det tar vanligtvis 20–40 sekunder. Lämna inte sidan.","busy");setBusy(true);
   try{
     const res=await post("/api/scan",{host:h,port:+p,token:ADMTOK||SESS[h]||""});
@@ -590,7 +625,7 @@ async function apiScan(){
     }
     const j=res.j,src="skanning "+h,old=eps.filter(e=>e.src===src);
     boms=boms.filter(b=>!old.some(e=>(b.components||[]).includes(e.raw[0])));eps=eps.filter(e=>!old.includes(e));
-    const n=addBom(j,src);cur=eps[eps.length-1].id;tab="det";render();smsg(h+" är skannad ("+n+"). Resultatet visas nedan.","ok");$("#view").scrollIntoView({behavior:"smooth",block:"start"});
+    const n=addBom(j,src);cur=eps[eps.length-1].id;tab="det";render();smsg(h+" är skannad ("+n+"). Resultatet visas nedan.","ok");toResults();
   }catch(err){smsg("Skanningen misslyckades: "+err.message,true)}
   finally{setBusy(false)}
 }
@@ -646,7 +681,7 @@ $("#scan").onclick=async()=>{
     const src="skanning "+t,old=eps.filter(e=>e.src===src);
     boms=boms.filter(b=>!old.some(e=>(b.components||[]).includes(e.raw[0])));eps=eps.filter(e=>!old.includes(e));
     const n=addBom(j,src);cur=eps[eps.length-1].id;tab="det";render();
-    smsg(t+" är skannad ("+n+"). Resultatet visas nedan.","ok");$("#view").scrollIntoView({behavior:"smooth",block:"start"});
+    smsg(t+" är skannad ("+n+"). Resultatet visas nedan.","ok");toResults();
   }catch(err){smsg("Skanningen misslyckades: "+err.message,true)}
   setBusy(false);
 };
@@ -655,14 +690,18 @@ $("#mCode").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault(
 
 /* ---------- Rendering ---------- */
 const TABS=[["over","Översikt"],["det","Detalj"],["cmp","Jämför"],["exp","Export"]];
+const RANK={bad:0,warn:1,info:2,ok:3};
+const toResults=()=>$("#app").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+const pqcTxt=p=>({"supported":"Stöds","not-supported":"Stöds inte","not-tested":"Inte testat"})[p]||p||"–";
 const dleft=c=>c?Math.floor((Date.parse(c.to)-Date.now())/864e5):null;
 const cn=s=>((s||"").match(/CN=([^,]+)/)||[])[1]||s||"–";
 const bar=e=>`<span class="bar"><i class="${e.status}" style="width:${e.score}%"></i></span>${e.score}`;
 function render(){
-  $("#app").hidden=false;
+  $("#app").hidden=false;$("#clear").hidden=false;$("#counts").hidden=eps.length<2;
   const n=s=>eps.filter(e=>e.status===s).length;
   $("#counts").innerHTML=[["ok","Säkra"],["warn","Bör ses över"],["bad","Osäkra"]].map(([s,t])=>`<div class="${s}">${n(s)}<small>${t}</small></div>`).join("");
-  $("#tabs").innerHTML=TABS.map(([k,t])=>`<button role="tab" aria-selected="${tab===k}" data-t="${k}">${t}</button>`).join("");
+  if(tab==="cmp"&&eps.length<2)tab="det";
+  $("#tabs").innerHTML=TABS.filter(([k])=>k!=="cmp"||eps.length>1).map(([k,t])=>`<button role="tab" aria-selected="${tab===k}" data-t="${k}">${t}</button>`).join("");
   $("#tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
   $("#view").innerHTML={over:vOver,det:vDet,cmp:vCmp,exp:vExp}[tab]();
   wire();
@@ -674,7 +713,7 @@ function vOver(){
   <td><button class="link" data-open="${esc(e.id)}">${esc(e.name)}</button><div class="note">${esc(e.src)}</div></td>
   <td>${badge(e.status)}</td><td>${bar(e)}</td><td>${esc(e.tls.join(", ")||"–")}</td>
   <td>${e.cert?esc(e.cert.key)+"<div class='note'>"+(d<0?"utgånget":"går ut om "+d+" d")+"</div>":"–"}</td>
-  <td>${esc(e.pqc)}</td></tr>`}).join("");
+  <td${e.pqc==="supported"?' class="pqchip"':""}>${esc(pqcTxt(e.pqc))}</td></tr>`}).join("");
   return`<div class="card"><h2>Endpoints, svagast först</h2><div class="wrap"><table><thead><tr><th></th><th>Endpoint</th><th>Status</th><th>Betyg</th><th>TLS</th><th>Certifikat</th><th>PQC</th></tr></thead><tbody>${rows}</tbody></table></div>
   <p class="note">Kryssa i två eller fler och öppna fliken Jämför. Betyg: 100 minus 30 per osäkert fynd och 10 per varning.</p></div>`;
 }
@@ -682,13 +721,16 @@ function vDet(){
   const e=eps.find(x=>x.id===cur)||[...eps].sort((a,b)=>a.score-b.score)[0];
   cur=e.id;
   const c=e.cert,algo=e.algos.map(a=>{const ap=(a.cryptoProperties||{}).algorithmProperties||{};return`<tr><td>${esc(a.name)}</td><td>${esc(ap.primitive)}</td><td>${esc(a.cryptoProperties.oid||"–")}</td><td>${P(a,"cbom-scan:quantum-vulnerable")==="true"?"Ja":"Nej"}</td></tr>`}).join("");
-  return`<div class="card"><h2>${esc(e.name)} ${badge(e.status)}</h2><p class="note">Fil: ${esc(e.src)}. Betyg ${e.score}/100. Referenserna är vägledning och inga juridiska krav.</p>
+  const dl=dleft(c);
+  return`<div class="card"><h2>${esc(e.name)} ${badge(e.status)}</h2>
+  <div class="sum"><div><small>Betyg</small><b>${e.score}/100</b></div><div><small>TLS-versioner</small><b>${esc(e.tls.join(", ")||"Ingen")}</b></div><div><small>Certifikat</small><b>${c?(dl<0?"utgånget":"går ut om "+dl+" d"):"–"}</b></div><div class="${e.pqc==="supported"?"pq":""}"><small>PQC</small><b>${esc(pqcTxt(e.pqc))}</b></div></div>
+  <p class="note">Källa: ${esc(e.src)}. Referenserna är vägledning och inga juridiska krav.</p>
   <div class="row" style="margin-bottom:12px"><button class="primary" data-xe="${esc(e.id)}">Ladda ner CBOM (CycloneDX 1.6 JSON)</button></div>
-  <ul class="fl">${e.f.map(fHtml).join("")}</ul></div>
+  <ul class="fl">${[...e.f].sort((a,b)=>RANK[a.l]-RANK[b.l]).map(fHtml).join("")}</ul></div>
   <div class="card"><h2>Rådata</h2><div class="wrap"><table><tbody>
   <tr><th>TLS-versioner</th><td>${e.protos.map(p=>"TLS "+esc(p.v)+" ("+esc(p.cipher)+")").join("<br>")||"Ingen"}</td></tr>
   ${c?`<tr><th>Subject</th><td>${esc(c.subject)}</td></tr><tr><th>Utfärdare</th><td>${esc(c.issuer)}</td></tr><tr><th>Giltigt</th><td>${esc(c.from.slice(0,10))} till ${esc(c.to.slice(0,10))}</td></tr><tr><th>Nyckel</th><td>${esc(c.key)}${c.bits?", "+c.bits+" bit":""}</td></tr><tr><th>Signatur</th><td>${esc(c.sig)}</td></tr>`:"<tr><th>Certifikat</th><td>Saknas i skanningen</td></tr>"}
-  ${e.ip?`<tr><th>Skannad IP</th><td>${esc(e.ip)} (${esc(e.ipv)})</td></tr>`:""}<tr><th>PQC (cbom-scan:pqc-hybrid-kex)</th><td>${esc(e.pqc)}</td></tr></tbody></table></div>
+  ${e.ip?`<tr><th>Skannad IP</th><td>${esc(e.ip)} (${esc(e.ipv)})</td></tr>`:""}<tr><th>PQC (cbom-scan:pqc-hybrid-kex)</th><td>${esc(pqcTxt(e.pqc))} (${esc(e.pqc)})</td></tr></tbody></table></div>
   ${algo?`<h2 style="margin-top:16px">Algoritmer</h2><div class="wrap"><table><thead><tr><th>Namn</th><th>Primitive</th><th>OID</th><th>Kvantsårbar</th></tr></thead><tbody>${algo}</tbody></table></div>`:""}
   <details style="margin-top:16px"><summary>Visa CycloneDX-JSON för denna endpoint</summary><pre>${esc(JSON.stringify(e.raw,null,2))}</pre></details></div>`;
 }
@@ -698,7 +740,7 @@ function vCmp(){
   const rows=[["Status",e=>badge(e.status)],["Betyg",e=>bar(e)],["TLS-versioner",e=>esc(e.tls.join(", ")||"Ingen")],
    ["Äldsta TLS",e=>esc(e.tls.length?e.tls[e.tls.length-1]:"–")],["Cipher (nyaste)",e=>esc((e.protos[0]||{}).cipher||"–")],
    ["Utfärdare",e=>esc(e.cert?cn(e.cert.issuer):"–")],["Nyckel",e=>esc(e.cert?e.cert.key:"–")],["Signatur",e=>esc(e.cert?e.cert.sig:"–")],
-   ["Giltigt till",e=>e.cert?esc(e.cert.to.slice(0,10))+" ("+dleft(e.cert)+" d)":"–"],["PQC",e=>esc(e.pqc)],
+   ["Giltigt till",e=>e.cert?esc(e.cert.to.slice(0,10))+" ("+dleft(e.cert)+" d)":"–"],["PQC",e=>esc(pqcTxt(e.pqc))],
    ["Osäkra fynd",e=>esc(e.f.filter(x=>x.l==="bad").map(x=>x.t).join("; ")||"Inga")]];
   const plain=h=>h.replace(/<[^>]+>/g,"");
   const body=rows.map(([l,fn])=>{const v=s.map(fn);return`<tr class="${new Set(v.map(plain)).size>1?"diff":""}"><th>${l}</th>${v.map(x=>"<td>"+x+"</td>").join("")}</tr>`}).join("");
