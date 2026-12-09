@@ -1,0 +1,66 @@
+name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Bygg distributionen
+        run: python tools/build.py
+      - name: Kontrollera JavaScript-syntax i webbsidan
+        run: |
+          python3 -c "import re;t=open('docs/index.html',encoding='utf-8').read();open('app.js','w',encoding='utf-8').write(re.search(r'<script>(.*)</script>',t,re.S).group(1))"
+          node --check app.js
+
+  powershell:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntaxkontroll av PowerShell-skript
+        shell: pwsh
+        run: |
+          $bad = 0
+          Get-ChildItem src -Filter *.ps1 | ForEach-Object {
+            $tokens = $null; $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$errors)
+            foreach ($e in $errors) { Write-Host "::error file=$($_.Name),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $bad++ }
+          }
+          if ($bad) { exit 1 }
+      - name: Testskanning (example.org)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          ./src/Scan-Cbom.ps1 -Targets "example.org" -OutFile out.json
+          $j = Get-Content out.json -Raw | ConvertFrom-Json
+          if ($j.specVersion -ne "1.6" -or $j.components.Count -lt 1) { throw "Ogiltig CBOM" }
+          Write-Host "OK: $($j.components.Count) komponenter"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: testskanning
+          path: out.json
+          if-no-files-found: ignore
+
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - name: Kopiera webbsidan till servern
+        run: cp docs/index.html server/web/index.html
+      - name: Format, vet, test och bygg
+        working-directory: server
+        run: |
+          echo "Filer som gofmt vill formatera (kör gofmt -w . lokalt om några listas):"; gofmt -l .
+          go vet ./...
+          go test ./...
+          go build ./...

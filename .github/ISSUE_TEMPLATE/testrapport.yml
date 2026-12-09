@@ -1,0 +1,33 @@
+name: Testrapport eller felrapport
+description: Berätta vad som fungerade eller inte
+labels: ["testfeedback"]
+body:
+  - type: input
+    id: windows
+    attributes:
+      label: Windows-version
+      placeholder: "Windows 11 23H2"
+    validations:
+      required: true
+  - type: input
+    id: powershell
+    attributes:
+      label: PowerShell-version
+      description: "Kör $PSVersionTable.PSVersion"
+  - type: input
+    id: openssl
+    attributes:
+      label: OpenSSL-version (om du testade PQC)
+      description: "Kör openssl version"
+  - type: textarea
+    id: what
+    attributes:
+      label: Vad hände?
+      description: Beskriv vad du gjorde, vad du väntade dig och vad som hände.
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Felmeddelande eller utskrift
+      render: text

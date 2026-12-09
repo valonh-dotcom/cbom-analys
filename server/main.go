@@ -58,33 +58,33 @@ type obj = map[string]any
 // ---------------------------------------------------------------------------
 
 type config struct {
-	addr          string
-	mode          string // "verified" (DNS-verifiering krävs) eller "open"
-	secret        []byte
-	trustHeader   string
-	perIPHour     int
-	hostCooldown  time.Duration
-	maxConcurrent int
-	dailyCap      int
-	blocklistFile string
-	blocklist     []string
-	logHosts      bool
-	contact       string
-	emailPolicy   string
-	mailProvider  string
-	brevoKey      string
-	mailFrom      string
-	mailFromName  string
-	mailDailyCap  int
-	logIdentity   bool
-	logIPPlain    bool
-	historyFile   string
-	retentionDays int
-	adminToken    string
-	adminEmails   []string
-	upstashURL    string
-	upstashToken  string
-	ownerMap      map[string][]string
+	addr            string
+	mode            string // "verified" (DNS-verifiering krävs) eller "open"
+	secret          []byte
+	trustHeader     string
+	perIPHour       int
+	hostCooldown    time.Duration
+	maxConcurrent   int
+	dailyCap        int
+	blocklistFile   string
+	blocklist       []string
+	logHosts        bool
+	contact         string
+	emailPolicy     string
+	mailProvider    string
+	brevoKey        string
+	mailFrom        string
+	mailFromName    string
+	mailDailyCap    int
+	logIdentity     bool
+	logIPPlain      bool
+	historyFile     string
+	retentionDays   int
+	adminToken      string
+	adminEmails     []string
+	upstashURL      string
+	upstashToken    string
+	ownerMap        map[string][]string
 	unlimitedEmails []string
 }
 
@@ -112,33 +112,33 @@ func parseList(s string) []string {
 
 func loadConfig() config {
 	c := config{
-		addr:          os.Getenv("ADDR"),
-		mode:          env("MODE", "email"),
-		secret:        []byte(os.Getenv("VERIFY_SECRET")),
-		trustHeader:   os.Getenv("TRUST_PROXY_HEADER"),
-		perIPHour:     envInt("RATE_PER_IP_HOUR", 10),
-		hostCooldown:  time.Duration(envInt("HOST_COOLDOWN_MIN", 10)) * time.Minute,
-		maxConcurrent: envInt("MAX_CONCURRENT", 4),
-		dailyCap:      envInt("DAILY_CAP", 2000),
-		blocklistFile: os.Getenv("BLOCKLIST_FILE"),
-		blocklist:     parseList(os.Getenv("BLOCKLIST")),
-		logHosts:      env("LOG_HOSTS", "false") == "true",
-		contact:       os.Getenv("CONTACT"),
-		emailPolicy:   env("EMAIL_POLICY", "domain"),
-		mailProvider:  os.Getenv("MAIL_PROVIDER"),
-		brevoKey:      os.Getenv("BREVO_API_KEY"),
-		mailFrom:      os.Getenv("MAIL_FROM"),
-		mailFromName:  env("MAIL_FROM_NAME", "CBOM-analys"),
-		mailDailyCap:  envInt("MAIL_DAILY_CAP", 200),
-		logIdentity:   env("LOG_IDENTITY", "true") == "true",
-		logIPPlain:    env("LOG_IP", "plain") == "plain",
-		historyFile:   os.Getenv("HISTORY_FILE"),
-		retentionDays: envInt("RETENTION_DAYS", 30),
-		adminToken:    os.Getenv("ADMIN_TOKEN"),
-		adminEmails:   parseList(os.Getenv("ADMIN_EMAILS")),
-		upstashURL:    strings.TrimRight(os.Getenv("UPSTASH_REDIS_REST_URL"), "/"),
-		upstashToken:  os.Getenv("UPSTASH_REDIS_REST_TOKEN"),
-		ownerMap:      parseOwnerMap(os.Getenv("OWNER_MAP")),
+		addr:            os.Getenv("ADDR"),
+		mode:            env("MODE", "email"),
+		secret:          []byte(os.Getenv("VERIFY_SECRET")),
+		trustHeader:     os.Getenv("TRUST_PROXY_HEADER"),
+		perIPHour:       envInt("RATE_PER_IP_HOUR", 10),
+		hostCooldown:    time.Duration(envInt("HOST_COOLDOWN_MIN", 10)) * time.Minute,
+		maxConcurrent:   envInt("MAX_CONCURRENT", 4),
+		dailyCap:        envInt("DAILY_CAP", 2000),
+		blocklistFile:   os.Getenv("BLOCKLIST_FILE"),
+		blocklist:       parseList(os.Getenv("BLOCKLIST")),
+		logHosts:        env("LOG_HOSTS", "false") == "true",
+		contact:         os.Getenv("CONTACT"),
+		emailPolicy:     env("EMAIL_POLICY", "domain"),
+		mailProvider:    os.Getenv("MAIL_PROVIDER"),
+		brevoKey:        os.Getenv("BREVO_API_KEY"),
+		mailFrom:        os.Getenv("MAIL_FROM"),
+		mailFromName:    env("MAIL_FROM_NAME", "CBOM-analys"),
+		mailDailyCap:    envInt("MAIL_DAILY_CAP", 200),
+		logIdentity:     env("LOG_IDENTITY", "true") == "true",
+		logIPPlain:      env("LOG_IP", "plain") == "plain",
+		historyFile:     os.Getenv("HISTORY_FILE"),
+		retentionDays:   envInt("RETENTION_DAYS", 30),
+		adminToken:      os.Getenv("ADMIN_TOKEN"),
+		adminEmails:     parseList(os.Getenv("ADMIN_EMAILS")),
+		upstashURL:      strings.TrimRight(os.Getenv("UPSTASH_REDIS_REST_URL"), "/"),
+		upstashToken:    os.Getenv("UPSTASH_REDIS_REST_TOKEN"),
+		ownerMap:        parseOwnerMap(os.Getenv("OWNER_MAP")),
 		unlimitedEmails: parseList(os.Getenv("UNLIMITED_EMAILS")),
 	}
 	if c.addr == "" {
@@ -401,7 +401,7 @@ func (s *server) allowScan(ip, hostKey string) (bool, string) {
 		return false, "För många skanningar från din adress. Försök igen om en stund."
 	}
 	if last, ok := s.hosts[hostKey]; ok && now.Sub(last) < s.cfg.hostCooldown {
-		mins := int((s.cfg.hostCooldown-now.Sub(last)).Minutes()) + 1
+		mins := int((s.cfg.hostCooldown - now.Sub(last)).Minutes()) + 1
 		return false, fmt.Sprintf("Webbplatsen skannades nyss. Försök igen om %d minuter.", mins)
 	}
 	s.scans[ip] = append(s.scans[ip], now)
@@ -864,7 +864,7 @@ func (s *server) handleAdminLoginStart(w http.ResponseWriter, r *http.Request) {
 	}
 	email := strings.ToLower(strings.TrimSpace(body.Email))
 	id := newID()
-	if s.isAdminEmail(email) && s.allowN("adminmail:"+s.mac("email:"+email)[:16], 4, time.Hour) {
+	if s.isAdminEmail(email) && s.allowN("adminmail:"+s.mac("email:" + email)[:16], 4, time.Hour) {
 		code := newCode()
 		ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 		defer cancel()
@@ -1658,7 +1658,7 @@ func (s *server) handleAdminGDPR(w http.ResponseWriter, r *http.Request) {
 					delete(s.pend, id)
 				}
 			}
-			delete(s.rl, "mail:"+s.mac("email:"+f.email)[:16])
+			delete(s.rl, "mail:"+s.mac("email:" + f.email)[:16])
 		}
 		s.mu.Unlock()
 		s.rewriteHistory()
@@ -1737,7 +1737,7 @@ func (s *server) handleVerifyStart(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusTooManyRequests, "cooldown", fmt.Sprintf("Webbplatsen skannades nyss. Försök igen om %d minuter.", int(left.Minutes())+1))
 		return
 	}
-	startKey, mailKey := "start:"+ipHash, "mail:"+s.mac("email:"+email)[:16]
+	startKey, mailKey := "start:"+ipHash, "mail:"+s.mac("email:" + email)[:16]
 	if !exempt {
 		if !s.allowN(startKey, 5, time.Hour) || !s.allowN(mailKey, 3, time.Hour) {
 			writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många begäranden om kod. Försök igen senare.")
@@ -2412,13 +2412,13 @@ func secure(next http.Handler) http.Handler {
 func main() {
 	cfg := loadConfig()
 	s := &server{
-		cfg:   cfg,
-		sem:   make(chan struct{}, cfg.maxConcurrent),
-		ips:   map[string][]time.Time{},
-		scans: map[string][]time.Time{},
-		hosts: map[string]time.Time{},
-		rl:    map[string][]time.Time{},
-		pend:  map[string]*pending{},
+		cfg:    cfg,
+		sem:    make(chan struct{}, cfg.maxConcurrent),
+		ips:    map[string][]time.Time{},
+		scans:  map[string][]time.Time{},
+		hosts:  map[string]time.Time{},
+		rl:     map[string][]time.Time{},
+		pend:   map[string]*pending{},
 		owners: map[string][]string{},
 	}
 	switch {

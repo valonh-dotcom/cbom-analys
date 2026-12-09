@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- Repot: `.github`, `.gitignore` och `.dockerignore` tillagda (de saknades på GitHub, så kontrollerna i Actions kördes aldrig), dubbel `server/Dockerfile` borttagen, Go-koden formaterad med gofmt, samt `CLAUDE.md` och `HANDOFF.md` för arbete i Claude Code.
 - Ny visuell profil: mörkt sidhuvud med ett punktgitter och basvektorer (ML-KEM bygger på gitter), gitterviolett som profilfärg och som markering för PQC som stöds, större rubrik med underrubrik, skanningskortet i blickfånget samt ikon. Villkor, integritet, Om skannern och admin använder samma färg.
 - UX: PQC-rutan döljs när servern skannar (servern testar alltid PQC), kortare texter utan upprepning om port 443, tydliga textfält, inläsning av filer som hopfällbar del, sammanfattning med betyg, TLS, certifikat och PQC överst i resultatet, fynd sorterade efter allvar, begripliga PQC-värden, markering av samtyckesrutan vid fel, räknare och Jämför bara vid flera endpoints, och knappen Rensa resultat visas först när det finns resultat.
 - Granskning (Opus 5.5): certifikatkedjan och värdnamnet valideras nu (nytt fynd "Certifikatet är inte betrott"), admin-gränsen räknar bara misslyckade försök, obegränsade adresser stoppas inte av väntetiden, fler reserverade nätblock blockeras, kontrollerad nedstängning vid omstart, fler säkerhetshuvuden och `Cache-Control: no-cache` för sidorna så att uppdateringar syns direkt.
