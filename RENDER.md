@@ -106,11 +106,13 @@ Admin-sidan har fliken **Dataskydd** där du hittar och raderar uppgifter om en 
 
 När `ADMIN_TOTP` är satt loggar administratörer in med **både** koden från e-posten och en kod från appen. Det betyder att någon som kommer åt din e-post ändå inte kan logga in.
 
-1. **Skapa nyckeln på din egen dator** (en per administratör). Den skickas ingenstans:
+1. **Skapa nycklarna på din egen dator**, en per administratör. De skickas ingenstans:
    ```powershell
-   .\tools\New-TotpSecret.ps1 -Email admin@techstage.se
+   cd $HOME\Downloads
+   Invoke-WebRequest https://raw.githubusercontent.com/valonh-dotcom/cbom-analys/main/tools/New-TotpSecret.ps1 -OutFile New-TotpSecret.ps1
+   powershell -ExecutionPolicy Bypass -File .\New-TotpSecret.ps1 -Email "anna@foretag.se,bo@foretag.se"
    ```
-   Skriptet visar nyckeln (32 tecken), raden för Render och en `otpauth`-länk.
+   Skriptet visar varje persons nyckel (32 tecken) och värdena för `ADMIN_EMAILS` och `ADMIN_TOTP`, och kopierar värdet för `ADMIN_TOTP` till urklipp. Ge varje administratör bara sin egen nyckel, personligen eller via en lösenordshanterare.
 2. **Lägg in nyckeln i appen:** Google Authenticator: **+ → Ange en installationsnyckel**. Microsoft Authenticator: **+ → Annat konto → Ange kod manuellt**. Välj tidsbaserad.
 3. **Lägg in i Render**, under **Environment**, och spara:
    ```
