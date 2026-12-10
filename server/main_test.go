@@ -539,8 +539,20 @@ func TestAppOnlyLogin(t *testing.T) {
 	if c, j := confirm(id, good); c != http.StatusOK || j["token"] == nil {
 		t.Fatalf("koden från appen ska räcka: %d %v", c, j)
 	}
-	if c, _ := confirm(start("admin@x.se"), good); c != http.StatusBadRequest {
-		t.Fatalf("återanvänd kod ska avvisas: %d", c)
+	before := len(s.rl[s.totpFailKey("admin@x.se")])
+	c, j := confirm(start("admin@x.se"), good)
+	if c != http.StatusBadRequest || j["code"] != "code_used" {
+		t.Fatalf("återanvänd kod ska avvisas med eget besked: %d %v", c, j)
+	}
+	if n := len(s.rl[s.totpFailKey("admin@x.se")]); n != before {
+		t.Fatalf("återanvänd kod ska inte räknas som felförsök: %d", n)
+	}
+	if _, j := confirm(start("admin@x.se"), "000000"); j["code"] != "wrong_code" {
+		t.Fatalf("fel kod ska ge vanligt besked: %v", j)
+	}
+	// En ny nyckel för samma adress har egen historik: samma tidssteg godtas för den.
+	if !s.acceptTOTP("admin@x.se", []byte("abcdefghijabcdefghij"), fmt.Sprintf("%06d", totpValue([]byte("abcdefghijabcdefghij"), uint64(time.Now().Unix()/totpStep))), time.Now()) {
+		t.Fatal("ny nyckel ska inte spärras av den gamla nyckelns använda kod")
 	}
 	// Kod från appen begärd utan registrerad app: inget mejl, och alla koder blir fel.
 	id = start("ny@x.se")

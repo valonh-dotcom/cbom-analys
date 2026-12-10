@@ -114,6 +114,7 @@ Admin-sidan har fliken **Dataskydd** där du hittar och raderar uppgifter om en 
 **Därefter** anger man e-postadressen och sedan koden från appen. Sidan frågar efter koden från appen som standard. Första gången klickar man på **Första gången … Få en kod via e-post i stället**. Begär någon en e-postkod fast appen redan är registrerad skickas en reservkod, som bara leder till att registrera en ny telefon (se nedan). Sidan visar samma besked oavsett om adressen har konto eller app.
 
 **Skydd runt koderna**
+- **Varje kod gäller en gång:** en kod från appen kan bara användas en gång. Loggar du in på datorn och i mobilen samtidigt behöver du två koder: vänta tills appen visar nästa kod (högst 30 sekunder). Den andra webbläsaren får beskedet *Koden har redan använts*. Det räknas inte som ett felförsök.
 - **Larm:** kontots ägare får ett mejl när en app registreras eller nollställs, och efter 5 felaktiga appkoder inom en timme.
 - **Spärr:** efter 10 felaktiga appkoder inom en timme spärras inloggning med appen i en timme. Båda händelserna syns i adminloggen.
 - **Byte av telefon** kräver koden från den app som används i dag, så att en kapad session inte räcker för att byta till en egen app.

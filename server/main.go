@@ -990,23 +990,46 @@ func matchTOTP(key []byte, code string, now time.Time) int64 {
 	return match
 }
 
-// acceptTOTP godtar en kod för nyckeln om den inte redan har använts.
+// acceptTOTP godtar en kod för nyckeln om den inte redan har använts. Varje kod gäller
+// en gång (RFC 6238 avsnitt 5.2): den som ser koden över axeln eller fångar den kan inte
+// logga in med den. Senaste godkända tidssteg sparas per adress och nyckel, så att en ny
+// telefon kan aktiveras inom samma 30 sekunder som den gamla användes.
 func (s *server) acceptTOTP(email string, key []byte, code string, now time.Time) bool {
+	match := matchTOTP(key, code, now)
+	if match < 0 {
+		return false
+	}
+	id := totpUseKey(email, key)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.totpOK == nil {
+		s.totpOK = map[string]int64{}
+	}
+	if match <= s.totpOK[id] {
+		return false
+	}
+	s.totpOK[id] = match
+	return true
+}
+
+// totpReused säger om koden är rätt men redan använd (eller äldre än den senast använda),
+// till exempel när samma kod först används på datorn och sedan i mobilen.
+func (s *server) totpReused(email string, key []byte, code string, now time.Time) bool {
 	match := matchTOTP(key, code, now)
 	if match < 0 {
 		return false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.totpOK == nil {
-		s.totpOK = map[string]int64{}
-	}
-	if match <= s.totpOK[email] {
-		return false
-	}
-	s.totpOK[email] = match
-	return true
+	return match <= s.totpOK[totpUseKey(email, key)]
 }
+
+func totpUseKey(email string, key []byte) string {
+	h := sha256.Sum256(key)
+	return email + "|" + hex.EncodeToString(h[:8])
+}
+
+const msgCodeUsed = "Koden har redan använts. Varje kod från appen gäller bara en gång. Vänta tills appen visar en ny kod (högst 30 sekunder) och ange den."
 
 // ---------------------------------------------------------------------------
 // Registrering av autentiseringsapp. Första inloggningen sker med e-postkod; därefter
@@ -1139,7 +1162,12 @@ func (s *server) handleMFASetup(w http.ResponseWriter, r *http.Request) {
 			TOTP string `json:"totp"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&cur)
-		if s.totpLocked(email) || !s.checkTOTP(email, cur.TOTP, time.Now()) {
+		now := time.Now()
+		if s.totpLocked(email) || !s.checkTOTP(email, cur.TOTP, now) {
+			if key, has := s.totpKey(email); has && !s.totpLocked(email) && s.totpReused(email, key, cur.TOTP, now) {
+				writeErr(w, http.StatusForbidden, "code_used", msgCodeUsed)
+				return
+			}
 			if strings.TrimSpace(cur.TOTP) != "" {
 				s.totpFailed(r, role, email)
 			}
@@ -1198,7 +1226,11 @@ func (s *server) handleMFAActivate(w http.ResponseWriter, r *http.Request) {
 	}
 	key := p.key
 	s.mu.Unlock()
-	if !s.acceptTOTP(email, key, body.TOTP, time.Now()) {
+	if now := time.Now(); !s.acceptTOTP(email, key, body.TOTP, now) {
+		if s.totpReused(email, key, body.TOTP, now) {
+			writeErr(w, http.StatusBadRequest, "code_used", msgCodeUsed)
+			return
+		}
 		writeErr(w, http.StatusBadRequest, "wrong_totp", "Fel kod. Kontrollera att telefonens klocka går rätt och ange koden som appen visar just nu.")
 		return
 	}
@@ -1794,8 +1826,15 @@ func (s *server) loginConfirm(w http.ResponseWriter, r *http.Request, role strin
 	if totpOnly {
 		// Koden från appen. Samma felmeddelande som för e-postkoden. Efter för många fel
 		// spärras appinloggningen för kontot en stund, och kontots ägare får ett larm.
-		good = !s.totpLocked(email) && s.checkTOTP(email, body.Code, time.Now())
+		now := time.Now()
+		good = !s.totpLocked(email) && s.checkTOTP(email, body.Code, now)
 		if !good {
+			// En rätt men redan använd kod (samma kod i två webbläsare) räknas inte som ett
+			// felförsök och får ett eget besked. Den som inte känner nyckeln kan inte få det.
+			if key, has := s.totpKey(email); has && !s.totpLocked(email) && s.roleAllowed(role, email) && s.totpReused(email, key, body.Code, now) {
+				writeErr(w, http.StatusBadRequest, "code_used", msgCodeUsed)
+				return
+			}
 			s.totpFailed(r, role, email)
 		}
 	}
