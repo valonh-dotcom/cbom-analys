@@ -10,7 +10,7 @@
 - Att `TRUST_PROXY_HEADER=CF-Connecting-IP` inte kan förfalskas på Render. Kontrollera med `ENABLE_WHOAMI=true` och stäng sedan av.
 
 ## Att göra för ägaren (Render och juridik)
-- Render: `ENABLE_WHOAMI=false`, `VERIFY_SECRET` satt och oförändrad, `ADMIN_EMAILS`, Brevo-nyckel och avsändare, Upstash i EU-region, valfritt `UNLIMITED_EMAILS` och `EMAIL_POLICY=all`.
+- Render: `ENABLE_WHOAMI=false`, `VERIFY_SECRET` satt och oförändrad, `ADMIN_EMAILS`, Brevo-nyckel och avsändare, Upstash i EU-region, `ADMIN_TOTP` (tvåstegsverifiering för admin), valfritt `UNLIMITED_EMAILS` och `EMAIL_POLICY=all`.
 - Se `LAUNCH.md` (checklista) och `GDPR.md` (biträdesavtal, lagringstider, jurist).
 
 ## Kända begränsningar

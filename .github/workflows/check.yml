@@ -27,12 +27,21 @@ jobs:
         shell: pwsh
         run: |
           $bad = 0
-          Get-ChildItem src -Filter *.ps1 | ForEach-Object {
+          Get-ChildItem src, tools -Filter *.ps1 | ForEach-Object {
             $tokens = $null; $errors = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$errors)
             foreach ($e in $errors) { Write-Host "::error file=$($_.Name),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $bad++ }
           }
           if ($bad) { exit 1 }
+      - name: Nyckel för autentiseringsapp (format)
+        shell: pwsh
+        run: |
+          $out = ./tools/New-TotpSecret.ps1 -Email test@example.org 6>&1 | Out-String
+          if ($out -notmatch 'ADMIN_TOTP = test@example\.org:([A-Z2-7]{32})\s') { throw "Nyckeln har fel format" }
+          $k1 = $Matches[1]
+          $out2 = ./tools/New-TotpSecret.ps1 -Email test@example.org 6>&1 | Out-String
+          if ($out2 -match ':([A-Z2-7]{32})\s' -and $Matches[1] -eq $k1) { throw "Två körningar gav samma nyckel" }
+          Write-Host "OK: 32 tecken base32, ny nyckel varje gång"
       - name: Testskanning (example.org)
         continue-on-error: true
         shell: pwsh

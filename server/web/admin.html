@@ -69,10 +69,11 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
     </div>
     <div class="row" id="step2" hidden>
       <div class="field" style="max-width:220px"><label for="code">Kod från e-post</label><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 siffror"></div>
+      <div class="field" id="totpField" style="max-width:220px" hidden><label for="totp">Kod från autentiseringsappen</label><input id="totp" type="text" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="6 siffror"></div>
       <button class="primary" id="confirmCode">Logga in</button>
       <button id="backBtn">Tillbaka</button>
     </div>
-    <p class="note">Bara adresser som administratören har lagt upp kan logga in. Du får samma besked oavsett om adressen finns. Koden gäller i 10 minuter och sessionen i 30 minuter.</p>
+    <p class="note">Bara adresser som administratören har lagt upp kan logga in. Du får samma besked oavsett om adressen finns. Koden gäller i 10 minuter och sessionen i 30 minuter.<span id="totpNote" hidden> Du behöver också koden från Google Authenticator eller Microsoft Authenticator.</span></p>
   </div>
   <div id="tokenLogin" hidden>
     <details><summary>Logga in med token (reservläge)</summary>
@@ -170,7 +171,7 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const KT="cbom-admin-token",KE="cbom-admin-email";
-let TOKEN="",EMAIL="",LOGIN_ID="";
+let TOKEN="",EMAIL="",LOGIN_ID="";let TOTP=false;
 const ss={get:k=>{try{return sessionStorage.getItem(k)||""}catch(e){return ""}},set:(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}},del:k=>{try{sessionStorage.removeItem(k)}catch(e){}}};
 
 function toast(t,kind){const el=$("#toast");$("#toastText").textContent=t;el.className="toast "+(kind||"");el.hidden=!t;if(t&&kind==="err")el.scrollIntoView({block:"nearest"})}
@@ -317,7 +318,7 @@ function signedIn(){
 }
 function signOut(msg){
   TOKEN="";EMAIL="";LOGIN_ID="";ss.del(KT);ss.del(KE);
-  for(const id of ["#tok","#code","#email","#q","#dom","#oed","#odoms","#g-email","#g-ip","#g-host"])$(id).value="";
+  for(const id of ["#tok","#code","#totp","#email","#q","#dom","#oed","#odoms","#g-email","#g-ip","#g-host"])$(id).value="";
   $("#step2").hidden=true;$("#step1").hidden=false;$("#s1").style.fontWeight="700";$("#s2").style.fontWeight="400";
   $("#loginCard").hidden=false;$("#app").hidden=true;
   $("#userChip").hidden=true;$("#openScanner").hidden=true;$("#logout").hidden=true;
@@ -339,15 +340,18 @@ $("#sendCode").onclick=async()=>{
     toast("Om adressen är upplagd som administratör har vi skickat en kod. Kolla även skräpposten.","")
   }catch(e){toast(e.message,"err")}finally{busy($("#sendCode"),false)}
 };
-$("#backBtn").onclick=()=>{$("#step2").hidden=true;$("#step1").hidden=false;$("#code").value="";$("#email").focus()};
+$("#backBtn").onclick=()=>{$("#step2").hidden=true;$("#step1").hidden=false;$("#code").value="";$("#totp").value="";$("#email").focus()};
 $("#confirmCode").onclick=async()=>{
-  const code=$("#code").value.trim();if(!/^\d{6}$/.test(code)){toast("Ange den 6-siffriga koden.","err");$("#code").focus();return}
+  const code=$("#code").value.trim();if(!/^\d{6}$/.test(code)){toast("Ange den 6-siffriga koden från e-posten.","err");$("#code").focus();return}
+  const totp=$("#totp").value.replace(/\s/g,"");
+  if(TOTP&&!/^\d{6}$/.test(totp)){toast("Ange den 6-siffriga koden från autentiseringsappen.","err");$("#totp").focus();return}
   busy($("#confirmCode"),true,"Loggar in…");
-  try{const j=await call("/admin/api/login/confirm",{method:"POST",body:JSON.stringify({id:LOGIN_ID,code})});
+  try{const j=await call("/admin/api/login/confirm",{method:"POST",body:JSON.stringify({id:LOGIN_ID,code,totp})});
     toast("");await enter(j.token,j.email)
-  }catch(e){toast(e.message,"err");TOKEN=""}finally{busy($("#confirmCode"),false);$("#code").value=""}
+  }catch(e){toast(e.message,"err");TOKEN=""}finally{busy($("#confirmCode"),false);$("#totp").value=""}
 };
-$("#code").addEventListener("keydown",e=>{if(e.key==="Enter")$("#confirmCode").click()});
+$("#code").addEventListener("keydown",e=>{if(e.key==="Enter"){if(TOTP&&!$("#totp").value)$("#totp").focus();else $("#confirmCode").click()}});
+$("#totp").addEventListener("keydown",e=>{if(e.key==="Enter")$("#confirmCode").click()});
 $("#email").addEventListener("keydown",e=>{if(e.key==="Enter")$("#sendCode").click()});
 $("#login").onclick=async()=>{
   const t=$("#tok").value.trim();$("#tok").value="";
@@ -362,6 +366,8 @@ for(const [ids,btn] of [[["#g-email","#g-ip","#g-host"],"#g-preview"],[["#oed","
   try{
     const r=await fetch("/admin/api/config");if(!r.ok)throw 0;const c=await r.json();
     $("#emailLogin").hidden=!c.email_login;$("#tokenLogin").hidden=!c.token_login;
+    TOTP=!!c.totp;$("#totpField").hidden=!TOTP;$("#totpNote").hidden=!TOTP;
+    if(TOTP)$("#s2").textContent="2. Ange koden från e-post och från appen";
     $("#noAdmin").hidden=!!(c.email_login||c.token_login);
   }catch(e){$("#noAdmin").hidden=false}
   const t=ss.get(KT),m=ss.get(KE);

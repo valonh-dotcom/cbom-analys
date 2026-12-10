@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -8,6 +9,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/json"
+	"fmt"
 	"math/big"
 	"net"
 	"net/http"
@@ -428,5 +430,100 @@ func TestAdminOnlyFailuresCount(t *testing.T) {
 	rec := httptest.NewRecorder()
 	if _, ok := s.adminOK(rec, req(s.cfg.adminToken)); ok || rec.Code != http.StatusTooManyRequests {
 		t.Fatal("efter 30 misslyckade försök ska IP-adressen spärras en stund")
+	}
+}
+
+// Testvektorer från RFC 6238, bilaga B (SHA1, nyckeln "12345678901234567890"), de sex sista siffrorna.
+func TestTOTPRFC6238(t *testing.T) {
+	key := []byte("12345678901234567890")
+	for _, v := range []struct {
+		unix int64
+		want uint32
+	}{{59, 287082}, {1111111109, 81804}, {1111111111, 50471}, {1234567890, 5924}, {2000000000, 279037}, {20000000000, 353130}} {
+		if got := totpValue(key, uint64(v.unix/totpStep)); got != v.want {
+			t.Fatalf("tid %d: fick %06d, väntade %06d", v.unix, got, v.want)
+		}
+	}
+}
+
+func TestTOTPCheckAndReplay(t *testing.T) {
+	s := newTestServer()
+	key := []byte("12345678901234567890")
+	s.cfg.adminTOTP = map[string][]byte{"admin@x.se": key}
+	now := time.Unix(1234567890, 0)
+	code := fmt.Sprintf("%06d", totpValue(key, uint64(now.Unix()/totpStep)))
+	if s.checkTOTP("annan@x.se", code, now) {
+		t.Fatal("en adress utan nyckel ska inte godtas")
+	}
+	if s.checkTOTP("admin@x.se", "000000", now) && code != "000000" {
+		t.Fatal("fel kod ska inte godtas")
+	}
+	if !s.checkTOTP("admin@x.se", code[:3]+" "+code[3:], now) {
+		t.Fatal("rätt kod (med mellanslag) ska godtas")
+	}
+	if s.checkTOTP("admin@x.se", code, now) {
+		t.Fatal("samma kod får inte användas två gånger")
+	}
+	later := now.Add(30 * time.Second)
+	if !s.checkTOTP("admin@x.se", fmt.Sprintf("%06d", totpValue(key, uint64(later.Unix()/totpStep))), later) {
+		t.Fatal("nästa kod ska godtas")
+	}
+	old := fmt.Sprintf("%06d", totpValue(key, uint64(now.Unix()/totpStep-5)))
+	if s.checkTOTP("admin@x.se", old, later) {
+		t.Fatal("en gammal kod ska inte godtas")
+	}
+}
+
+func TestParseTOTPConfig(t *testing.T) {
+	m, err := parseTOTPConfig(" Admin@X.se : GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ ")
+	if err != nil || string(m["admin@x.se"]) != "12345678901234567890" {
+		t.Fatalf("giltig post: %v %q", err, m["admin@x.se"])
+	}
+	for _, bad := range []string{"utan-kolon", "admin@x.se:inte*base32", "admin@x.se:JBSWY3DPEHPK3PXP", "a@x.se:GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ,a@x.se:GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"} {
+		if _, err := parseTOTPConfig(bad); err == nil {
+			t.Fatalf("ska avvisas: %q", bad)
+		}
+	}
+	if m, err := parseTOTPConfig(""); err != nil || len(m) != 0 {
+		t.Fatal("tomt värde ska ge ingen TOTP")
+	}
+}
+
+func TestAdminConfirmRequiresTOTP(t *testing.T) {
+	s := newTestServer()
+	key := []byte("12345678901234567890")
+	s.cfg.adminEmails = []string{"admin@x.se"}
+	s.cfg.adminTOTP = map[string][]byte{"admin@x.se": key}
+	confirm := func(id, code, totp string) int {
+		b, _ := json.Marshal(map[string]string{"id": id, "code": code, "totp": totp})
+		r := httptest.NewRequest("POST", "http://example.org/admin/api/login/confirm", bytes.NewReader(b))
+		r.Header.Set("Origin", "http://example.org")
+		rec := httptest.NewRecorder()
+		s.handleAdminLoginConfirm(rec, r)
+		return rec.Code
+	}
+	newPending := func(id string) {
+		s.pend[id] = &pending{email: "admin@x.se", admin: true, codeMAC: s.mac("code:" + id + ":123456"), exp: time.Now().Add(time.Minute)}
+	}
+	newPending("a")
+	if c := confirm("a", "123456", ""); c != http.StatusBadRequest {
+		t.Fatalf("utan kod från appen: %d", c)
+	}
+	if _, ok := s.pend["a"]; !ok {
+		t.Fatal("ett misslyckat försök ska inte ta bort den väntande inloggningen")
+	}
+	if c := confirm("a", "123456", "000000"); c != http.StatusBadRequest {
+		t.Fatalf("fel kod från appen: %d", c)
+	}
+	good := fmt.Sprintf("%06d", totpValue(key, uint64(time.Now().Unix()/totpStep)))
+	if c := confirm("a", "654321", good); c != http.StatusBadRequest {
+		t.Fatalf("fel e-postkod: %d", c)
+	}
+	if c := confirm("a", "123456", good); c != http.StatusOK {
+		t.Fatalf("båda koderna rätt: %d", c)
+	}
+	newPending("b")
+	if c := confirm("b", "123456", good); c != http.StatusBadRequest {
+		t.Fatalf("återanvänd kod från appen ska avvisas: %d", c)
 	}
 }

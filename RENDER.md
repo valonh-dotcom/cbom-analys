@@ -101,3 +101,29 @@ Admin-sidan har fliken **Dataskydd** där du hittar och raderar uppgifter om en 
 - **`ENABLE_WHOAMI`:** ska vara `false` (eller tas bort) i drift. Med `true` finns sidan `/api/whoami` som visar den klient-IP servern ser. Den behövs bara första gången för att kontrollera att `TRUST_PROXY_HEADER` är rätt. Ändra värdet till `false` i Render och spara.
 - **`UNLIMITED_EMAILS`:** kommaseparerade e-postadresser som inte begränsas av hastighetsgränser, e-posttaket `MAIL_DAILY_CAP` eller väntetid vid skanning (till exempel kollegor och testkonton). Administratörer i `ADMIN_EMAILS` är alltid undantagna. Verifieringen med kod och domänkravet (`EMAIL_POLICY`) gäller fortfarande för dem.
 - **Portar:** alla användare skannar port 443. Administratörer kan skanna andra portar genom att skriva `example.org:8443` i sökfältet när de är inloggade (via **Öppna skannern** på admin-sidan).
+
+## 14. Tvåstegsverifiering för admin (Google eller Microsoft Authenticator)
+
+När `ADMIN_TOTP` är satt loggar administratörer in med **både** koden från e-posten och en kod från appen. Det betyder att någon som kommer åt din e-post ändå inte kan logga in.
+
+1. **Skapa nyckeln på din egen dator** (en per administratör). Den skickas ingenstans:
+   ```powershell
+   .\tools\New-TotpSecret.ps1 -Email admin@techstage.se
+   ```
+   Skriptet visar nyckeln (32 tecken), raden för Render och en `otpauth`-länk.
+2. **Lägg in nyckeln i appen:** Google Authenticator: **+ → Ange en installationsnyckel**. Microsoft Authenticator: **+ → Annat konto → Ange kod manuellt**. Välj tidsbaserad.
+3. **Lägg in i Render**, under **Environment**, och spara:
+   ```
+   ADMIN_TOTP=admin@techstage.se:NYCKELN,kollega@techstage.se:ANNAN_NYCKEL
+   ```
+   Varje adress måste finnas i `ADMIN_EMAILS`. Administratörer utan nyckel kan inte logga in.
+4. **Prova** att logga in i ett privat webbläsarfönster innan du stänger det fönster där du redan är inloggad.
+
+**Säkert nu och framåt**
+- **Längd:** 160 bitar (20 byte, 32 tecken i base32), som RFC 4226 rekommenderar. Kortare nycklar avvisas när tjänsten startar.
+- **Kvantdatorer:** koderna bygger på HMAC-SHA1 med en hemlig nyckel. Kvantdatorer halverar i bästa fall nyckelns styrka (Grovers algoritm), så 160 bitar ger fortfarande cirka 80 bitars skydd mot ett sådant angrepp. Varje kod gäller dessutom bara i 30 sekunder och kan inte användas två gånger.
+- **Förvaring:** spara nyckeln i en lösenordshanterare som reserv, och nyckeln finns bara där, i appen och i Render. Klistra aldrig in den i chattar, e-post, ärenden eller QR-kodsidor på nätet. Ta inte skärmbild av den.
+- **Byt nyckel** om den kan ha läckt, om en telefon försvinner eller när en administratör slutar: skapa en ny, uppdatera Render och ta bort det gamla kontot i appen.
+- **Ny telefon:** flytta kontot med appens egen överföring, eller lägg in nyckeln från lösenordshanteraren igen.
+- **Utelåst:** ta bort `ADMIN_TOTP` i Render tillfälligt, logga in med e-postkod och lägg sedan in en ny nyckel.
+- **Nästa nivå:** autentiseringsappar skyddar inte mot nätfiske, där någon lurar dig att skriva koden på en falsk sida. Passkeys (WebAuthn) gör det och är ett bra framtida steg.

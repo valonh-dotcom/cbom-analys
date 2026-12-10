@@ -32,7 +32,7 @@ VERIFY_SECRET=minst-16-tecken-lokalt MAIL_PROVIDER=log ADMIN_EMAILS=du@example.o
 Koden kräver Go 1.25 (`tls.ConnectionState.CurveID` och `//go:debug tlssha1`). Med äldre Go går den inte att bygga.
 
 ## Regler
-- **Hemligheter** (BREVO_API_KEY, VERIFY_SECRET, UPSTASH-token, ADMIN_TOKEN) hör hemma i Render, aldrig i repot eller i loggar.
+- **Hemligheter** (BREVO_API_KEY, VERIFY_SECRET, UPSTASH-token, ADMIN_TOKEN, ADMIN_TOTP) hör hemma i Render, aldrig i repot eller i loggar.
 - **Push till `main` driftsätter.** Fråga ägaren innan du pushar till `main`; arbeta annars i en gren och öppna en pull request.
 - **Språk:** gränssnittet skrivs på svenska. Varje ny text behöver en engelsk översättning i ordlistan i `docs/index.html` (exakt sträng som nyckel). Texter med variabler översätts med listan med reguljära uttryck. Kontrollera att engelskt läge inte visar kvar svenska.
 - **Juridiska sidor** finns på svenska och engelska. Ändra alltid båda i samma commit.

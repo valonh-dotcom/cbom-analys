@@ -41,13 +41,15 @@ Köra på Render: se [../RENDER.md](../RENDER.md).
 | `OWNER_MAP` | tom | Kopplar e-postdomäner till domäner de får skanna trots att adressen inte är på domänen. Format: `foretag.se=tjanst1.com,tjanst2.io;annat.se=x.org`. Kan även hanteras på admin-sidan (fliken Godkända kopplingar). |
 | `BREVO_API_KEY`, `MAIL_FROM` | (krävs i läge `email`) | API-nyckel och verifierad avsändaradress hos Brevo. `MAIL_FROM_NAME` anger avsändarnamn. |
 | `MAIL_PROVIDER` | tom | `log` skriver koden i loggen i stället för att skicka e-post. **Endast för test.** |
-\1| `UNLIMITED_EMAILS` | tom | E-postadresser (kommaseparerade) som inte begränsas av hastighetsgränser, e-posttaket (`MAIL_DAILY_CAP`) eller väntetid vid skanning. Administratörer (`ADMIN_EMAILS`) är alltid undantagna. |\n| `LOG_IDENTITY` | `true` | Loggar namn och e-post för den som begärt en skanning (spårbarhet). |
+| `MAIL_DAILY_CAP` | `200` | Högst så många e-postkoder per dygn, så att e-postleverantörens kvot inte tar slut. Koder till administratörer och `UNLIMITED_EMAILS` räknas inte. |
+| `UNLIMITED_EMAILS` | tom | E-postadresser (kommaseparerade) som inte begränsas av hastighetsgränser, e-posttaket (`MAIL_DAILY_CAP`) eller väntetid vid skanning. Administratörer (`ADMIN_EMAILS`) är alltid undantagna. |\n| `LOG_IDENTITY` | `true` | Loggar namn och e-post för den som begärt en skanning (spårbarhet). |
 | `LOG_IP` | `plain` | `plain`: IP-adressen sparas i klartext i historiken (IPv6 som /64), så att du kan se och spåra den. `hash`: pseudonymiserad. Standardloggen (stdout) har alltid hashad IP. Integritetspolicyn anger klartext, så uppdatera den om du väljer `hash`. |
 | `RETENTION_DAYS` | `30` | Hur länge historiken sparas. Äldre poster rensas automatiskt. |
 | `HISTORY_FILE` | tom | Fil där historiken sparas (JSON-rader). Utan fil finns historiken bara i minnet och försvinner vid omstart. Kräver en disk på Render. |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | tom | Permanent lagring av historik och spärrlista i Upstash Redis (REST). Överlever omstarter och omdeployer, kräver ingen disk. Båda måste sättas. |
 | `ADMIN_EMAILS` | tom | Administratörer, kommaseparerade e-postadresser. De loggar in på `/admin.html` med en engångskod som skickas till adressen. Kräver e-postinställningarna. |
-| `ADMIN_TOKEN` | tom | Valfritt reservlösenord (minst 20 tecken) till admin. Lämna tomt om du bara vill använda e-postinloggning. |
+| `ADMIN_TOTP` | tom | Tvåstegsverifiering med autentiseringsapp (Google Authenticator, Microsoft Authenticator) för admin. Format: `namn@foretag.se:NYCKEL`, en post per administratör, kommaseparerade. Nyckeln är 32 tecken base32 (160 bitar, minst 20 byte); skapa den med `tools/New-TotpSecret.ps1`. När variabeln är satt krävs både e-postkod och kod från appen för **alla** administratörer, och `ADMIN_TOKEN` stängs av. |
+| `ADMIN_TOKEN` | tom | Valfritt reservlösenord (minst 20 tecken) till admin. Lämna tomt om du bara vill använda e-postinloggning. Ignoreras när `ADMIN_TOTP` är satt. |
 
 ## Så fungerar verifieringen
 
