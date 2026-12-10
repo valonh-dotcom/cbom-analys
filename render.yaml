@@ -44,8 +44,10 @@ services:
         sync: false            # valfritt: adresser som slipper hastighetsgränser och e-posttak (administratörer är alltid undantagna)
       - key: ADMIN_EMAILS
         sync: false            # administratörer som loggar in på /admin.html med e-postkod, kommaseparerade
+      - key: ADMIN_MFA
+        value: required        # tvåstegsverifiering: varje administratör registrerar Google/Microsoft Authenticator vid första inloggningen
       - key: ADMIN_TOTP
-        sync: false            # e-post:nyckel per administratör, se RENDER.md avsnitt 14. Stänger av ADMIN_TOKEN.
+        sync: false            # valfritt: fasta nycklar (e-post:nyckel). Behövs inte med ADMIN_MFA=required.
       - key: ADMIN_TOKEN
         sync: false            # valfritt reservlösenord till admin (minst 20 tecken). Lämna tom om du inte vill ha det.
     # Historik som överlever omstarter kräver en betald plan och en disk. Avkommentera då:

@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- Tvåstegsverifiering med självregistrering: med `ADMIN_MFA=required` loggar varje administratör in med e-postkod första gången och skannar en QR-kod med Google eller Microsoft Authenticator. Därefter krävs koden från appen i ett tredje steg. Nycklarna sparas krypterade i Upstash. Ny flik för att se status, byta telefon och nollställa. `ADMIN_TOTP` är nu valfri, och en adress som saknas i `ADMIN_EMAILS` stoppar inte längre tjänsten.
 - `tools/New-TotpSecret.ps1` tar flera adresser på en gång, skriver ut värdena för `ADMIN_EMAILS` och `ADMIN_TOTP` och kopierar `ADMIN_TOTP` till urklipp. Svenska tecken visas rätt i Windows PowerShell 5.1.
 - Tvåstegsverifiering för admin med Google Authenticator eller Microsoft Authenticator (`ADMIN_TOTP`, TOTP enligt RFC 6238, skydd mot återanvända koder). Verktyget `tools/New-TotpSecret.ps1` skapar nyckeln lokalt. `ADMIN_TOKEN` stängs av när appen används.
 - Repot: `.github`, `.gitignore` och `.dockerignore` tillagda (de saknades på GitHub, så kontrollerna i Actions kördes aldrig), dubbel `server/Dockerfile` borttagen, Go-koden formaterad med gofmt, samt `CLAUDE.md` och `HANDOFF.md` för arbete i Claude Code.

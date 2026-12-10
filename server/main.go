@@ -13,6 +13,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/hmac"
@@ -90,7 +92,8 @@ type config struct {
 	upstashToken    string
 	ownerMap        map[string][]string
 	unlimitedEmails []string
-	adminTOTP       map[string][]byte // e-post -> hemlig nyckel för autentiseringsappen
+	adminTOTP       map[string][]byte // e-post -> hemlig nyckel för autentiseringsappen (fast, från miljön)
+	adminMFA        bool              // tvåstegsverifiering krävs; administratörer utan nyckel registrerar appen själva
 }
 
 func env(key, def string) string {
@@ -151,6 +154,16 @@ func loadConfig() config {
 		log.Fatalf("ADMIN_TOTP: %v", err)
 	}
 	c.adminTOTP = totp
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("ADMIN_MFA"))) {
+	case "", "off", "false", "nej":
+	case "required", "on", "true", "ja":
+		c.adminMFA = true
+	default:
+		log.Fatal("ADMIN_MFA måste vara required eller off")
+	}
+	if len(c.adminTOTP) > 0 {
+		c.adminMFA = true
+	}
 	if c.addr == "" {
 		// Render och liknande plattformar anger porten i PORT.
 		if p := os.Getenv("PORT"); p != "" {
@@ -187,21 +200,16 @@ func loadConfig() config {
 	if len(c.adminTOTP) > 0 {
 		for e := range c.adminTOTP {
 			if !hasStr(c.adminEmails, e) {
-				log.Fatal("ADMIN_TOTP innehåller en adress som inte finns i ADMIN_EMAILS")
+				// Ignoreras i stället för att stoppa tjänsten; adressen kan inte logga in ändå.
+				log.Println("VARNING: ADMIN_TOTP innehåller en adress som inte finns i ADMIN_EMAILS; posten ignoreras")
+				delete(c.adminTOTP, e)
 			}
 		}
-		missing := 0
-		for _, e := range c.adminEmails {
-			if _, ok := c.adminTOTP[e]; !ok {
-				missing++
-			}
-		}
-		if missing > 0 {
-			log.Printf("VARNING: %d administratör(er) i ADMIN_EMAILS saknar nyckel i ADMIN_TOTP och kan inte logga in", missing)
-		}
+	}
+	if c.adminMFA {
 		if c.adminToken != "" {
 			// En token kan inte kombineras med en autentiseringsapp, så den stängs av.
-			log.Println("ADMIN_TOKEN ignoreras eftersom ADMIN_TOTP är satt")
+			log.Println("ADMIN_TOKEN ignoreras eftersom tvåstegsverifiering är påslagen")
 			c.adminToken = ""
 		}
 	}
@@ -349,7 +357,9 @@ type server struct {
 	dyn     []string
 	db      *upstash
 	owners  map[string][]string
-	totpOK  map[string]int64 // senast godkända tidssteg per administratör (skydd mot återanvända koder)
+	totpOK  map[string]int64       // senast godkända tidssteg per administratör (skydd mot återanvända koder)
+	mfaKeys map[string][]byte      // nycklar som administratörer har registrerat själva
+	mfaPend map[string]*mfaPending // påbörjade registreringar
 }
 
 func (s *server) mac(msg string) string {
@@ -936,17 +946,33 @@ func totpValue(key []byte, counter uint64) uint32 {
 // checkTOTP godtar koden för nuvarande tidssteg och ett steg före eller efter (klockor går olika).
 // En kod som redan har använts, eller en äldre, godtas inte.
 func (s *server) checkTOTP(email, code string, now time.Time) bool {
-	key, ok := s.cfg.adminTOTP[email]
+	key, ok := s.totpKey(email)
 	if !ok {
 		return false
 	}
+	return s.acceptTOTP(email, key, code, now)
+}
+
+// totpKey ger administratörens nyckel: först den fasta i ADMIN_TOTP, annars den registrerade.
+func (s *server) totpKey(email string) ([]byte, bool) {
+	if k, ok := s.cfg.adminTOTP[email]; ok {
+		return k, true
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k, ok := s.mfaKeys[email]
+	return k, ok
+}
+
+// matchTOTP returnerar tidssteget som koden hör till, eller -1.
+func matchTOTP(key []byte, code string, now time.Time) int64 {
 	code = strings.NewReplacer(" ", "", "-", "").Replace(strings.TrimSpace(code))
 	if len(code) != 6 {
-		return false
+		return -1
 	}
 	for _, c := range code {
 		if c < '0' || c > '9' {
-			return false
+			return -1
 		}
 	}
 	step := now.Unix() / totpStep
@@ -957,6 +983,12 @@ func (s *server) checkTOTP(email, code string, now time.Time) bool {
 			match = step + d
 		}
 	}
+	return match
+}
+
+// acceptTOTP godtar en kod för nyckeln om den inte redan har använts.
+func (s *server) acceptTOTP(email string, key []byte, code string, now time.Time) bool {
+	match := matchTOTP(key, code, now)
 	if match < 0 {
 		return false
 	}
@@ -972,8 +1004,263 @@ func (s *server) checkTOTP(email, code string, now time.Time) bool {
 	return true
 }
 
+// ---------------------------------------------------------------------------
+// Registrering av autentiseringsapp. Första inloggningen sker med e-postkod; därefter
+// skannar administratören en QR-kod och bekräftar med en kod från appen. Nycklarna sparas
+// krypterade (AES-256-GCM, nyckel härledd från VERIFY_SECRET) i Upstash.
+// ---------------------------------------------------------------------------
+
+const mfaKey = "cbom:mfa"
+
+type mfaPending struct {
+	key      []byte
+	exp      time.Time
+	attempts int
+}
+
+func (s *server) mfaAEAD() cipher.AEAD {
+	m := hmac.New(sha256.New, s.cfg.secret)
+	m.Write([]byte("cbom-mfa-key-v1"))
+	block, _ := aes.NewCipher(m.Sum(nil))
+	aead, _ := cipher.NewGCM(block)
+	return aead
+}
+
+func (s *server) sealMFA(email string, key []byte) string {
+	a := s.mfaAEAD()
+	nonce := make([]byte, a.NonceSize())
+	_, _ = rand.Read(nonce)
+	return "v1:" + base64.RawStdEncoding.EncodeToString(a.Seal(nonce, nonce, key, []byte(email)))
+}
+
+func (s *server) openMFA(email, v string) ([]byte, error) {
+	raw, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(v, "v1:"))
+	a := s.mfaAEAD()
+	if err != nil || !strings.HasPrefix(v, "v1:") || len(raw) < a.NonceSize() {
+		return nil, errors.New("ogiltigt format")
+	}
+	return a.Open(nil, raw[:a.NonceSize()], raw[a.NonceSize():], []byte(email))
+}
+
+func (s *server) loadMFA() {
+	if s.db == nil || !s.cfg.adminMFA {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	res, err := s.db.do(ctx, "HGETALL", mfaKey)
+	if err != nil {
+		log.Printf("kunde inte läsa nycklar för autentiseringsappen från Upstash: %v", err)
+		return
+	}
+	var flat []string
+	if err := json.Unmarshal(res, &flat); err != nil {
+		log.Printf("kunde inte läsa nycklar för autentiseringsappen: %v", err)
+		return
+	}
+	keys := map[string][]byte{}
+	bad := 0
+	for i := 0; i+1 < len(flat); i += 2 {
+		k, err := s.openMFA(flat[i], flat[i+1])
+		if err != nil {
+			bad++ // till exempel om VERIFY_SECRET har bytts
+			continue
+		}
+		keys[flat[i]] = k
+	}
+	if bad > 0 {
+		log.Printf("VARNING: %d nyckel/nycklar för autentiseringsappen kunde inte dekrypteras; de administratörerna får registrera appen igen", bad)
+	}
+	s.mu.Lock()
+	s.mfaKeys = keys
+	s.mu.Unlock()
+}
+
+func (s *server) mfaStorage() string {
+	if s.db != nil {
+		return "upstash"
+	}
+	return "memory"
+}
+
+// mfaAuth godtar en registreringssession (direkt efter e-postinloggning) eller en vanlig adminsession.
+func (s *server) mfaAuth(w http.ResponseWriter, r *http.Request) (email string, full bool, ok bool) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "method", "Använd POST.")
+		return "", false, false
+	}
+	if !sameOrigin(r) {
+		writeErr(w, http.StatusForbidden, "origin", "Otillåtet ursprung.")
+		return "", false, false
+	}
+	if !s.cfg.adminMFA {
+		writeErr(w, http.StatusBadRequest, "mfa_off", "Tvåstegsverifiering är inte påslagen (ADMIN_MFA).")
+		return "", false, false
+	}
+	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if ss, valid := s.checkSession(got, "admin-enroll"); valid && s.isAdminEmail(ss.Email) {
+		return ss.Email, false, true
+	}
+	if ss, valid := s.checkSession(got, "admin"); valid && s.isAdminEmail(ss.Email) {
+		return ss.Email, true, true
+	}
+	writeErr(w, http.StatusUnauthorized, "unauthorized", "Inte inloggad, eller sessionen har gått ut.")
+	return "", false, false
+}
+
+func (s *server) handleMFASetup(w http.ResponseWriter, r *http.Request) {
+	email, full, ok := s.mfaAuth(w, r)
+	if !ok {
+		return
+	}
+	if _, fixed := s.cfg.adminTOTP[email]; fixed {
+		writeErr(w, http.StatusBadRequest, "mfa_env", "Din nyckel kommer från ADMIN_TOTP i Render. Ändra den där.")
+		return
+	}
+	if _, has := s.totpKey(email); has && !full {
+		writeErr(w, http.StatusForbidden, "mfa_exists", "Appen är redan registrerad. Logga in med koden från appen.")
+		return
+	}
+	if !s.allowN("mfasetup:"+s.mac("email:" + email)[:16], 10, time.Hour) {
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många försök. Försök igen senare.")
+		return
+	}
+	key := make([]byte, totpMinBytes)
+	if _, err := rand.Read(key); err != nil {
+		writeErr(w, http.StatusInternalServerError, "error", "Kunde inte skapa nyckel.")
+		return
+	}
+	s.mu.Lock()
+	if s.mfaPend == nil {
+		s.mfaPend = map[string]*mfaPending{}
+	}
+	s.mfaPend[email] = &mfaPending{key: key, exp: time.Now().Add(10 * time.Minute)}
+	s.mu.Unlock()
+	secret := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(key)
+	label := url.PathEscape("CBOM-analys:" + email)
+	uri := "otpauth://totp/" + label + "?secret=" + secret + "&issuer=CBOM-analys&algorithm=SHA1&digits=6&period=30"
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, obj{"uri": uri, "secret": secret, "account": "CBOM-analys (" + email + ")", "storage": s.mfaStorage()})
+}
+
+func (s *server) handleMFAActivate(w http.ResponseWriter, r *http.Request) {
+	email, _, ok := s.mfaAuth(w, r)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 512)
+	var body struct {
+		TOTP string `json:"totp"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
+		return
+	}
+	s.mu.Lock()
+	p := s.mfaPend[email]
+	if p == nil || time.Now().After(p.exp) {
+		s.mu.Unlock()
+		writeErr(w, http.StatusBadRequest, "mfa_expired", "Registreringen har gått ut. Börja om.")
+		return
+	}
+	p.attempts++
+	if p.attempts > 5 {
+		delete(s.mfaPend, email)
+		s.mu.Unlock()
+		writeErr(w, http.StatusTooManyRequests, "too_many_attempts", "För många felaktiga försök. Börja om registreringen.")
+		return
+	}
+	key := p.key
+	s.mu.Unlock()
+	if !s.acceptTOTP(email, key, body.TOTP, time.Now()) {
+		writeErr(w, http.StatusBadRequest, "wrong_totp", "Fel kod. Kontrollera att telefonens klocka går rätt och ange koden som appen visar just nu.")
+		return
+	}
+	if s.db != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		_, err := s.db.do(ctx, "HSET", mfaKey, email, s.sealMFA(email, key))
+		cancel()
+		if err != nil {
+			log.Printf("kunde inte spara nyckel för autentiseringsappen i Upstash: %v", err)
+			writeErr(w, http.StatusServiceUnavailable, "storage", "Kunde inte spara registreringen. Försök igen.")
+			return
+		}
+	}
+	s.mu.Lock()
+	if s.mfaKeys == nil {
+		s.mfaKeys = map[string][]byte{}
+	}
+	s.mfaKeys[email] = key
+	delete(s.mfaPend, email)
+	s.mu.Unlock()
+	s.record(s.adminEntry(r, email, "", "mfa-enroll"))
+	tok := s.signSession(session{Host: "admin", Email: email, Exp: time.Now().Add(30 * time.Minute).Unix()})
+	writeJSON(w, http.StatusOK, obj{"token": tok, "email": email, "expires_in": 1800})
+}
+
+// handleAdminMFA visar vilka administratörer som har registrerat appen (GET) och nollställer en (POST).
+func (s *server) handleAdminMFA(w http.ResponseWriter, r *http.Request) {
+	who, ok := s.adminOK(w, r)
+	if !ok {
+		return
+	}
+	if r.Method == http.MethodPost {
+		if !sameOrigin(r) {
+			writeErr(w, http.StatusForbidden, "origin", "Otillåtet ursprung.")
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 512)
+		var body struct {
+			Email string `json:"email"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
+			return
+		}
+		email := strings.ToLower(strings.TrimSpace(body.Email))
+		if _, fixed := s.cfg.adminTOTP[email]; fixed {
+			writeErr(w, http.StatusBadRequest, "mfa_env", "Nyckeln kommer från ADMIN_TOTP i Render. Ta bort den där.")
+			return
+		}
+		s.mu.Lock()
+		_, found := s.mfaKeys[email]
+		delete(s.mfaKeys, email)
+		delete(s.mfaPend, email)
+		s.mu.Unlock()
+		if !found {
+			writeErr(w, http.StatusNotFound, "not_found", "Administratören har ingen registrerad app.")
+			return
+		}
+		if s.db != nil {
+			ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+			if _, err := s.db.do(ctx, "HDEL", mfaKey, email); err != nil {
+				log.Printf("kunde inte ta bort nyckel för autentiseringsappen i Upstash: %v", err)
+			}
+			cancel()
+		}
+		s.record(s.adminEntry(r, who, email, "mfa-reset"))
+	}
+	type item struct {
+		Email  string `json:"email"`
+		Status string `json:"status"` // app, env eller none
+	}
+	items := []item{}
+	s.mu.Lock()
+	for _, e := range s.cfg.adminEmails {
+		st := "none"
+		if _, ok := s.cfg.adminTOTP[e]; ok {
+			st = "env"
+		} else if _, ok := s.mfaKeys[e]; ok {
+			st = "app"
+		}
+		items = append(items, item{e, st})
+	}
+	s.mu.Unlock()
+	writeJSON(w, http.StatusOK, obj{"mfa": s.cfg.adminMFA, "items": items, "storage": s.mfaStorage()})
+}
+
 func (s *server) handleAdminConfig(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, obj{"email_login": len(s.cfg.adminEmails) > 0, "token_login": s.cfg.adminToken != "", "totp": len(s.cfg.adminTOTP) > 0})
+	writeJSON(w, http.StatusOK, obj{"email_login": len(s.cfg.adminEmails) > 0, "token_login": s.cfg.adminToken != "", "totp": s.cfg.adminMFA, "mfa": s.cfg.adminMFA})
 }
 
 // handleAdminLoginStart svarar alltid likadant, så att ingen kan ta reda på vilka adresser som är administratörer.
@@ -1059,17 +1346,31 @@ func (s *server) handleAdminLoginConfirm(w http.ResponseWriter, r *http.Request)
 	good := hmac.Equal([]byte(s.mac("code:"+body.ID+":"+strings.TrimSpace(body.Code))), []byte(p.codeMAC))
 	email := p.email
 	s.mu.Unlock()
-	// Koden från appen kontrolleras bara när e-postkoden stämmer, så att den inte förbrukas i onödan.
-	if good && len(s.cfg.adminTOTP) > 0 {
-		good = s.checkTOTP(email, body.TOTP, time.Now())
-	}
 	if !good || !s.isAdminEmail(email) {
-		msg := "Fel kod, eller så har koden gått ut."
-		if len(s.cfg.adminTOTP) > 0 {
-			msg = "Fel kod från e-post eller autentiseringsappen, eller så har koden gått ut."
-		}
-		writeErr(w, http.StatusBadRequest, "wrong_code", msg)
+		writeErr(w, http.StatusBadRequest, "wrong_code", "Fel kod, eller så har koden gått ut.")
 		return
+	}
+	if s.cfg.adminMFA {
+		if _, has := s.totpKey(email); has {
+			// Steg 2: e-postkoden stämmer; nu behövs koden från appen. Försöken räknas fortfarande.
+			if strings.TrimSpace(body.TOTP) == "" {
+				writeJSON(w, http.StatusOK, obj{"need_totp": true})
+				return
+			}
+			if !s.checkTOTP(email, body.TOTP, time.Now()) {
+				writeErr(w, http.StatusBadRequest, "wrong_totp", "Fel kod från autentiseringsappen. Vänta på nästa kod och försök igen.")
+				return
+			}
+		} else {
+			// Första inloggningen: administratören får registrera appen, men inget annat.
+			s.mu.Lock()
+			delete(s.pend, body.ID)
+			s.mu.Unlock()
+			s.record(s.adminEntry(r, email, "", "login-enroll"))
+			tok := s.signSession(session{Host: "admin-enroll", Email: email, Exp: time.Now().Add(10 * time.Minute).Unix()})
+			writeJSON(w, http.StatusOK, obj{"enroll": true, "token": tok, "email": email})
+			return
+		}
 	}
 	s.mu.Lock()
 	delete(s.pend, body.ID)
@@ -2580,6 +2881,10 @@ func main() {
 	s.loadHistory()
 	s.loadBlocks()
 	s.loadOwners()
+	s.loadMFA()
+	if cfg.adminMFA && s.db == nil {
+		log.Println("VARNING: tvåstegsverifiering utan Upstash: registrerade appar glöms vid omstart och måste registreras igen")
+	}
 	go func() {
 		for range time.Tick(6 * time.Hour) {
 			s.rewriteHistory()
@@ -2617,6 +2922,9 @@ func main() {
 	if len(cfg.adminEmails) > 0 {
 		mux.HandleFunc("/admin/api/login/start", s.handleAdminLoginStart)
 		mux.HandleFunc("/admin/api/login/confirm", s.handleAdminLoginConfirm)
+		mux.HandleFunc("/admin/api/mfa/setup", s.handleMFASetup)
+		mux.HandleFunc("/admin/api/mfa/activate", s.handleMFAActivate)
+		mux.HandleFunc("/admin/api/mfa", s.handleAdminMFA)
 	}
 	if os.Getenv("ENABLE_WHOAMI") == "true" {
 		// Hjälp vid driftsättning: visar vilken klient-IP servern ser. Stäng av när du verifierat.

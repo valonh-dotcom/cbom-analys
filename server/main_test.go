@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -489,41 +490,124 @@ func TestParseTOTPConfig(t *testing.T) {
 	}
 }
 
+func adminPost(s *server, h http.HandlerFunc, path, token string, body any) (int, map[string]any) {
+	b, _ := json.Marshal(body)
+	r := httptest.NewRequest("POST", "http://example.org"+path, bytes.NewReader(b))
+	r.Header.Set("Origin", "http://example.org")
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	rec := httptest.NewRecorder()
+	h(rec, r)
+	out := map[string]any{}
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	return rec.Code, out
+}
+
 func TestAdminConfirmRequiresTOTP(t *testing.T) {
 	s := newTestServer()
 	key := []byte("12345678901234567890")
 	s.cfg.adminEmails = []string{"admin@x.se"}
 	s.cfg.adminTOTP = map[string][]byte{"admin@x.se": key}
-	confirm := func(id, code, totp string) int {
-		b, _ := json.Marshal(map[string]string{"id": id, "code": code, "totp": totp})
-		r := httptest.NewRequest("POST", "http://example.org/admin/api/login/confirm", bytes.NewReader(b))
-		r.Header.Set("Origin", "http://example.org")
-		rec := httptest.NewRecorder()
-		s.handleAdminLoginConfirm(rec, r)
-		return rec.Code
-	}
+	s.cfg.adminMFA = true
 	newPending := func(id string) {
 		s.pend[id] = &pending{email: "admin@x.se", admin: true, codeMAC: s.mac("code:" + id + ":123456"), exp: time.Now().Add(time.Minute)}
 	}
+	confirm := func(id, code, totp string) (int, map[string]any) {
+		return adminPost(s, s.handleAdminLoginConfirm, "/admin/api/login/confirm", "", map[string]string{"id": id, "code": code, "totp": totp})
+	}
 	newPending("a")
-	if c := confirm("a", "123456", ""); c != http.StatusBadRequest {
-		t.Fatalf("utan kod från appen: %d", c)
+	if c, j := confirm("a", "123456", ""); c != http.StatusOK || j["need_totp"] != true {
+		t.Fatalf("rätt e-postkod utan appkod ska be om appkoden: %d %v", c, j)
 	}
-	if _, ok := s.pend["a"]; !ok {
-		t.Fatal("ett misslyckat försök ska inte ta bort den väntande inloggningen")
-	}
-	if c := confirm("a", "123456", "000000"); c != http.StatusBadRequest {
+	if c, _ := confirm("a", "123456", "000000"); c != http.StatusBadRequest {
 		t.Fatalf("fel kod från appen: %d", c)
 	}
 	good := fmt.Sprintf("%06d", totpValue(key, uint64(time.Now().Unix()/totpStep)))
-	if c := confirm("a", "654321", good); c != http.StatusBadRequest {
+	if c, _ := confirm("a", "654321", good); c != http.StatusBadRequest {
 		t.Fatalf("fel e-postkod: %d", c)
 	}
-	if c := confirm("a", "123456", good); c != http.StatusOK {
-		t.Fatalf("båda koderna rätt: %d", c)
+	if c, j := confirm("a", "123456", good); c != http.StatusOK || j["token"] == nil {
+		t.Fatalf("båda koderna rätt: %d %v", c, j)
 	}
 	newPending("b")
-	if c := confirm("b", "123456", good); c != http.StatusBadRequest {
+	if c, _ := confirm("b", "123456", good); c != http.StatusBadRequest {
 		t.Fatalf("återanvänd kod från appen ska avvisas: %d", c)
+	}
+}
+
+func TestMFAEnrollment(t *testing.T) {
+	s := newTestServer()
+	s.cfg.adminEmails = []string{"admin@x.se", "kollega@x.se"}
+	s.cfg.adminMFA = true
+	s.pend["a"] = &pending{email: "admin@x.se", admin: true, codeMAC: s.mac("code:a:123456"), exp: time.Now().Add(time.Minute)}
+	c, j := adminPost(s, s.handleAdminLoginConfirm, "/admin/api/login/confirm", "", map[string]string{"id": "a", "code": "123456"})
+	if c != http.StatusOK || j["enroll"] != true {
+		t.Fatalf("första inloggningen ska leda till registrering: %d %v", c, j)
+	}
+	enrollTok, _ := j["token"].(string)
+	// Registreringssessionen ger inte tillgång till admin.
+	r := httptest.NewRequest("GET", "/admin/api/history", nil)
+	r.Header.Set("Authorization", "Bearer "+enrollTok)
+	if _, ok := s.adminOK(httptest.NewRecorder(), r); ok {
+		t.Fatal("registreringssessionen ska inte ge tillgång till admin")
+	}
+	c, j = adminPost(s, s.handleMFASetup, "/admin/api/mfa/setup", enrollTok, map[string]string{})
+	uri, _ := j["uri"].(string)
+	secret, _ := j["secret"].(string)
+	if c != http.StatusOK || len(secret) != 32 || !strings.HasPrefix(uri, "otpauth://totp/CBOM-analys:admin@x.se?secret="+secret) {
+		t.Fatalf("setup: %d %v", c, j)
+	}
+	key, _ := decodeTOTPKey(secret)
+	if c, _ := adminPost(s, s.handleMFAActivate, "/admin/api/mfa/activate", enrollTok, map[string]string{"totp": "000000"}); c != http.StatusBadRequest {
+		t.Fatalf("fel kod vid aktivering: %d", c)
+	}
+	code := fmt.Sprintf("%06d", totpValue(key, uint64(time.Now().Unix()/totpStep)))
+	c, j = adminPost(s, s.handleMFAActivate, "/admin/api/mfa/activate", enrollTok, map[string]string{"totp": code})
+	full, _ := j["token"].(string)
+	if c != http.StatusOK || full == "" {
+		t.Fatalf("aktivering: %d %v", c, j)
+	}
+	if c, _ := adminPost(s, s.handleMFASetup, "/admin/api/mfa/setup", enrollTok, map[string]string{}); c != http.StatusForbidden {
+		t.Fatalf("en registreringssession ska inte kunna byta en registrerad app: %d", c)
+	}
+	// Nästa inloggning kräver appen.
+	s.pend["b"] = &pending{email: "admin@x.se", admin: true, codeMAC: s.mac("code:b:123456"), exp: time.Now().Add(time.Minute)}
+	if _, j := adminPost(s, s.handleAdminLoginConfirm, "/admin/api/login/confirm", "", map[string]string{"id": "b", "code": "123456"}); j["need_totp"] != true {
+		t.Fatalf("efter registrering ska appkoden krävas: %v", j)
+	}
+	// Status och nollställning.
+	r = httptest.NewRequest("GET", "/admin/api/mfa", nil)
+	r.Header.Set("Authorization", "Bearer "+full)
+	rec := httptest.NewRecorder()
+	s.handleAdminMFA(rec, r)
+	if !strings.Contains(rec.Body.String(), `{"email":"admin@x.se","status":"app"}`) || !strings.Contains(rec.Body.String(), `{"email":"kollega@x.se","status":"none"}`) {
+		t.Fatalf("status: %s", rec.Body.String())
+	}
+	if c, _ := adminPost(s, s.handleAdminMFA, "/admin/api/mfa", full, map[string]string{"email": "admin@x.se"}); c != http.StatusOK {
+		t.Fatalf("nollställning: %d", c)
+	}
+	if _, has := s.totpKey("admin@x.se"); has {
+		t.Fatal("nyckeln ska vara borttagen")
+	}
+}
+
+func TestMFASealBindsEmail(t *testing.T) {
+	s := newTestServer()
+	key := []byte("12345678901234567890")
+	v := s.sealMFA("admin@x.se", key)
+	if strings.Contains(v, "GEZDGNBV") || !strings.HasPrefix(v, "v1:") {
+		t.Fatal("nyckeln ska vara krypterad")
+	}
+	if got, err := s.openMFA("admin@x.se", v); err != nil || string(got) != string(key) {
+		t.Fatalf("dekryptering: %v", err)
+	}
+	if _, err := s.openMFA("annan@x.se", v); err == nil {
+		t.Fatal("en nyckel ska inte gå att flytta till en annan adress")
+	}
+	s2 := newTestServer()
+	s2.cfg.secret = []byte("ett-annat-hemligt-varde")
+	if _, err := s2.openMFA("admin@x.se", v); err == nil {
+		t.Fatal("en annan VERIFY_SECRET ska inte kunna dekryptera")
 	}
 }
