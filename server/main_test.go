@@ -504,35 +504,58 @@ func adminPost(s *server, h http.HandlerFunc, path, token string, body any) (int
 	return rec.Code, out
 }
 
-func TestAdminConfirmRequiresTOTP(t *testing.T) {
+type countMailer struct{ n *int }
+
+func (m countMailer) send(ctx context.Context, to, subject, text string) error {
+	*m.n++
+	return nil
+}
+
+func TestAppOnlyLogin(t *testing.T) {
 	s := newTestServer()
 	key := []byte("12345678901234567890")
-	s.cfg.adminEmails = []string{"admin@x.se"}
+	sent := 0
+	s.mail = countMailer{&sent}
+	s.cfg.adminEmails = []string{"admin@x.se", "ny@x.se"}
 	s.cfg.adminTOTP = map[string][]byte{"admin@x.se": key}
 	s.cfg.adminMFA = true
-	newPending := func(id string) {
-		s.pend[id] = &pending{email: "admin@x.se", admin: true, codeMAC: s.mac("code:" + id + ":123456"), exp: time.Now().Add(time.Minute)}
+	start := func(email string) string {
+		_, j := adminPost(s, s.handleAdminLoginStart, "/admin/api/login/start", "", map[string]string{"email": email})
+		return j["id"].(string)
 	}
-	confirm := func(id, code, totp string) (int, map[string]any) {
-		return adminPost(s, s.handleAdminLoginConfirm, "/admin/api/login/confirm", "", map[string]string{"id": id, "code": code, "totp": totp})
+	confirm := func(id, code string) (int, map[string]any) {
+		return adminPost(s, s.handleAdminLoginConfirm, "/admin/api/login/confirm", "", map[string]string{"id": id, "code": code})
 	}
-	newPending("a")
-	if c, j := confirm("a", "123456", ""); c != http.StatusOK || j["need_totp"] != true {
-		t.Fatalf("rätt e-postkod utan appkod ska be om appkoden: %d %v", c, j)
+	id := start("admin@x.se")
+	if sent != 0 {
+		t.Fatal("med registrerad app ska inget mejl skickas")
 	}
-	if c, _ := confirm("a", "123456", "000000"); c != http.StatusBadRequest {
-		t.Fatalf("fel kod från appen: %d", c)
+	if c, _ := confirm(id, "000000"); c != http.StatusBadRequest {
+		t.Fatalf("fel kod: %d", c)
 	}
 	good := fmt.Sprintf("%06d", totpValue(key, uint64(time.Now().Unix()/totpStep)))
-	if c, _ := confirm("a", "654321", good); c != http.StatusBadRequest {
-		t.Fatalf("fel e-postkod: %d", c)
+	if c, j := confirm(id, good); c != http.StatusOK || j["token"] == nil {
+		t.Fatalf("koden från appen ska räcka: %d %v", c, j)
 	}
-	if c, j := confirm("a", "123456", good); c != http.StatusOK || j["token"] == nil {
-		t.Fatalf("båda koderna rätt: %d %v", c, j)
+	if c, _ := confirm(start("admin@x.se"), good); c != http.StatusBadRequest {
+		t.Fatalf("återanvänd kod ska avvisas: %d", c)
 	}
-	newPending("b")
-	if c, _ := confirm("b", "123456", good); c != http.StatusBadRequest {
-		t.Fatalf("återanvänd kod från appen ska avvisas: %d", c)
+	// Utan registrerad app: e-postkod och registrering.
+	id = start("ny@x.se")
+	if sent != 1 {
+		t.Fatal("utan app ska en e-postkod skickas")
+	}
+	// Okänd adress: samma svar, inget mejl.
+	if start("okand@x.se") == "" || sent != 1 {
+		t.Fatal("okänd adress ska få samma svar men inget mejl")
+	}
+	// Fem fel spärrar inloggningsförsöket.
+	id = start("admin@x.se")
+	for i := 0; i < 5; i++ {
+		confirm(id, "000000")
+	}
+	if c, _ := confirm(id, fmt.Sprintf("%06d", totpValue(key, uint64(time.Now().Unix()/totpStep+1)))); c != http.StatusTooManyRequests {
+		t.Fatalf("efter fem fel ska försöket spärras: %d", c)
 	}
 }
 
@@ -571,10 +594,12 @@ func TestMFAEnrollment(t *testing.T) {
 	if c, _ := adminPost(s, s.handleMFASetup, "/admin/api/mfa/setup", enrollTok, map[string]string{}); c != http.StatusForbidden {
 		t.Fatalf("en registreringssession ska inte kunna byta en registrerad app: %d", c)
 	}
-	// Nästa inloggning kräver appen.
-	s.pend["b"] = &pending{email: "admin@x.se", admin: true, codeMAC: s.mac("code:b:123456"), exp: time.Now().Add(time.Minute)}
-	if _, j := adminPost(s, s.handleAdminLoginConfirm, "/admin/api/login/confirm", "", map[string]string{"id": "b", "code": "123456"}); j["need_totp"] != true {
-		t.Fatalf("efter registrering ska appkoden krävas: %v", j)
+	// Nästa inloggning: bara koden från appen, inget mejl.
+	sent := 0
+	s.mail = countMailer{&sent}
+	_, j = adminPost(s, s.handleAdminLoginStart, "/admin/api/login/start", "", map[string]string{"email": "admin@x.se"})
+	if p := s.pend[j["id"].(string)]; p == nil || !p.totpOnly || sent != 0 {
+		t.Fatal("efter registrering ska koden från appen räcka, utan mejl")
 	}
 	// Status och nollställning.
 	r = httptest.NewRequest("GET", "/admin/api/mfa", nil)
@@ -609,5 +634,106 @@ func TestMFASealBindsEmail(t *testing.T) {
 	s2.cfg.secret = []byte("ett-annat-hemligt-varde")
 	if _, err := s2.openMFA("admin@x.se", v); err == nil {
 		t.Fatal("en annan VERIFY_SECRET ska inte kunna dekryptera")
+	}
+}
+
+func TestCustomerAccounts(t *testing.T) {
+	s := newTestServer()
+	s.cfg.adminEmails = []string{"admin@x.se"}
+	s.cfg.adminMFA = true
+	s.cfg.emailPolicy = "any"
+	s.cfg.mode = "email"
+	s.mail = logMailer{}
+	s.cfg.retentionDays = 30
+	adminTok := s.signSession(session{Host: "admin", Email: "admin@x.se", Exp: time.Now().Add(time.Hour).Unix()})
+	// Lägg till, med validering.
+	if c, _ := adminPost(s, s.handleAdminCustomers, "/admin/api/customers", adminTok, map[string]string{"email": "inte-en-adress", "name": "Kund AB"}); c != http.StatusBadRequest {
+		t.Fatalf("ogiltig adress ska avvisas: %d", c)
+	}
+	if c, _ := adminPost(s, s.handleAdminCustomers, "/admin/api/customers", adminTok, map[string]string{"email": "kund@kund.se", "name": "<script>"}); c != http.StatusBadRequest {
+		t.Fatalf("ogiltigt namn ska avvisas: %d", c)
+	}
+	if c, j := adminPost(s, s.handleAdminCustomers, "/admin/api/customers", adminTok, map[string]string{"email": "Kund@Kund.se", "name": "Kund AB", "note": "Avtal 2027"}); c != http.StatusOK || len(j["items"].([]any)) != 1 {
+		t.Fatalf("lägg till: %d %v", c, j)
+	}
+	if c, _ := adminPost(s, s.handleAdminCustomers, "/admin/api/customers", adminTok, map[string]string{"email": "kund@kund.se", "name": "Kund AB"}); c != http.StatusConflict {
+		t.Fatalf("dubblett: %d", c)
+	}
+	// En kunds session ger inte admin.
+	custTok := s.fullSession(roleCustomer, "kund@kund.se")["token"].(string)
+	r := httptest.NewRequest("GET", "/admin/api/history", nil)
+	r.Header.Set("Authorization", "Bearer "+custTok)
+	if _, ok := s.adminOK(httptest.NewRecorder(), r); ok {
+		t.Fatal("en kundsession ska inte ge tillgång till admin")
+	}
+	// Inloggning: e-postkod, sedan registrering av appen.
+	s.pend["k"] = &pending{email: "kund@kund.se", role: roleCustomer, codeMAC: s.mac("code:k:123456"), exp: time.Now().Add(time.Minute)}
+	if c, _ := adminPost(s, s.handleAdminLoginConfirm, "/admin/api/login/confirm", "", map[string]string{"id": "k", "code": "123456"}); c != http.StatusBadRequest {
+		t.Fatalf("en kunds kod ska inte fungera i admininloggningen: %d", c)
+	}
+	c, j := adminPost(s, s.handleAccountLoginConfirm, "/api/account/login/confirm", "", map[string]string{"id": "k", "code": "123456"})
+	if c != http.StatusOK || j["enroll"] != true {
+		t.Fatalf("kundens första inloggning ska leda till registrering: %d %v", c, j)
+	}
+	enrollTok := j["token"].(string)
+	_, j = adminPost(s, s.handleMFASetup, "/api/account/mfa/setup", enrollTok, map[string]string{})
+	key, _ := decodeTOTPKey(j["secret"].(string))
+	code := fmt.Sprintf("%06d", totpValue(key, uint64(time.Now().Unix()/totpStep)))
+	c, j = adminPost(s, s.handleMFAActivate, "/api/account/mfa/activate", enrollTok, map[string]string{"totp": code})
+	if c != http.StatusOK || j["name"] != "Kund AB" {
+		t.Fatalf("aktivering för kund: %d %v", c, j)
+	}
+	ss, valid := s.checkSession(j["token"].(string), roleCustomer)
+	if !valid || time.Until(time.Unix(ss.Exp, 0)) < 7*time.Hour {
+		t.Fatal("kunden ska få en kundsession på 8 timmar")
+	}
+	// Avaktivera: inloggning och skanning nekas.
+	if c, _ := adminPost(s, s.handleAdminCustomerUpdate, "/admin/api/customers/update", adminTok, map[string]any{"email": "kund@kund.se", "active": false}); c != http.StatusOK {
+		t.Fatalf("avaktivera: %d", c)
+	}
+	if s.roleAllowed(roleCustomer, "kund@kund.se") {
+		t.Fatal("ett avaktiverat konto ska inte kunna logga in")
+	}
+	b, _ := json.Marshal(map[string]string{"host": "example.org", "token": custTok})
+	sr := httptest.NewRequest("POST", "http://example.org/api/scan", bytes.NewReader(b))
+	sr.Header.Set("Origin", "http://example.org")
+	rec := httptest.NewRecorder()
+	s.handleScan(rec, sr)
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "customer_inactive") {
+		t.Fatalf("avaktiverad kund ska inte kunna skanna: %d %s", rec.Code, rec.Body.String())
+	}
+	// Radera: kontot och appen försvinner.
+	if c, j := adminPost(s, s.handleAdminCustomerDelete, "/admin/api/customers/delete", adminTok, map[string]string{"email": "kund@kund.se"}); c != http.StatusOK || len(j["items"].([]any)) != 0 {
+		t.Fatalf("radera: %d %v", c, j)
+	}
+	if _, has := s.totpKey("kund@kund.se"); has {
+		t.Fatal("kundens app ska raderas med kontot")
+	}
+	// Allt finns i adminloggen.
+	var acts []string
+	for _, e := range s.hist {
+		if e.Event == "admin" || e.Event == "customer" {
+			acts = append(acts, e.Event+":"+e.Result)
+		}
+	}
+	want := "admin:customer-add customer:login-enroll customer:mfa-enroll admin:customer-deactivate admin:customer-delete"
+	if strings.Join(acts, " ") != want {
+		t.Fatalf("adminloggen: %v", acts)
+	}
+}
+
+func TestCustomerScanDomainPolicy(t *testing.T) {
+	s := newTestServer()
+	s.cfg.emailPolicy = "domain"
+	s.cfg.mode = "email"
+	s.customers = map[string]*customer{"kund@kund.se": {Email: "kund@kund.se", Name: "Kund AB", Active: true}}
+	tok := s.signSession(session{Host: roleCustomer, Email: "kund@kund.se", Exp: time.Now().Add(time.Hour).Unix()})
+	b, _ := json.Marshal(map[string]string{"host": "annan.org", "token": tok})
+	r := httptest.NewRequest("POST", "http://example.org/api/scan", bytes.NewReader(b))
+	r.Header.Set("Origin", "http://example.org")
+	rec := httptest.NewRecorder()
+	s.handleScan(rec, r)
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "domain_not_allowed") {
+		t.Fatalf("med EMAIL_POLICY=domain får kunden bara skanna sina domäner: %d %s", rec.Code, rec.Body.String())
 	}
 }

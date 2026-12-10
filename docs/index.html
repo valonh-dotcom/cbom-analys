@@ -22,6 +22,7 @@ main{max-width:1100px;margin:0 auto;padding:0 16px 56px}
 .hero .lang button{background:transparent;color:var(--heroink);border-color:rgba(255,255,255,.28)}
 .hero .lang button[aria-pressed=true]{background:var(--heroink);border-color:var(--heroink);color:var(--hero)}
 .hero .status{margin-top:16px}
+.acctlink{margin:12px 0 0}.acctlink a{color:var(--heroink);font-weight:600}
 .lattice{position:absolute;top:0;right:0;height:100%;width:min(62%,700px);-webkit-mask-image:linear-gradient(90deg,transparent,#000 55%);mask-image:linear-gradient(90deg,transparent,#000 55%)}
 .lattice .pts{fill:var(--lattice);opacity:.5}
 .lattice .vec line{stroke:var(--lattice);stroke-width:2.2}
@@ -105,6 +106,8 @@ details.card>summary h2{display:inline;margin:0}
 <p class="tag">Kryptografisk inventering och PQC‑beredskap för webbplatser</p>
 <p class="lead">Kartlägg kryptografin bakom en webbplats: TLS-versioner, certifikat och beredskap för post-kvantkryptografi (PQC). Du får en tydlig bedömning med rekommendationer och källor, och kan exportera resultatet som CycloneDX 1.6 (CBOM).</p>
 
+<p class="acctlink" id="acctLink" hidden><a href="/konto.html">Logga in med kundkonto</a></p>
+<div id="custBar" class="status info" role="status" hidden><span aria-hidden="true">i</span><span class="stxt"><span>Du är inloggad med kundkonto</span> <b id="custName"></b> (<span id="custMail"></span>). <span>Obegränsade skanningar.</span> <button type="button" id="custOut" class="link">Logga ut</button></span></div>
 <div id="adminBar" class="status info" role="status" hidden><span aria-hidden="true">i</span><span class="stxt"><span>Du är inloggad som administratör</span> <b id="adminMail"></b>. <span>Skanningar kräver ingen e-postverifiering och loggas.</span> <a href="/admin.html">Till admin</a> · <button type="button" id="adminOut" class="link">Logga ut admin</button></span></div>
 </div>
 </header>
@@ -278,6 +281,11 @@ const EN={
 "Till admin":"To admin","Logga ut admin":"Sign out admin",
 "Admin-sessionen har gått ut. Logga in som admin igen, eller bekräfta med e-post.":"The admin session has expired. Sign in as admin again, or confirm by email.",
 "Du är utloggad som admin.":"You are signed out as admin.",
+"Logga in med kundkonto":"Sign in with a customer account","Du är inloggad med kundkonto":"You are signed in with a customer account",
+"Obegränsade skanningar.":"Unlimited scans.","Logga ut":"Sign out","Kundsessionen har gått ut. Logga in igen.":"The customer session has expired. Please sign in again.",
+"Du är utloggad från kundkontot.":"You are signed out of the customer account.",
+"Kontot är avaktiverat. Kontakta oss om du har frågor.":"The account is deactivated. Contact us if you have questions.",
+"Ditt konto får skanna domäner som hör till din e-postadress, och domäner som vi har kopplat till kontot. Kontakta oss för att lägga till fler.":"Your account may scan domains that belong to your email address, and domains we have linked to the account. Contact us to add more.",
 "E-postadress":"Email address","1. Namn och e-post":"1. Name and email","2. Kod":"2. Code","Ange koden":"Enter the code",
 "Vi har skickat en sexsiffrig kod till":"We have sent a six-digit code to",
 ". Den gäller i 15 minuter. Kolla även skräpposten.":". It is valid for 15 minutes. Also check your spam folder.",
@@ -580,7 +588,10 @@ function normTarget(s){
 $("#scanNote").textContent=LOCAL?"Skanningen körs lokalt på din dator. Skanna bara webbplatser du äger eller har tillstånd att testa.":"Skanning är inte tillgänglig på den här adressen. Du kan läsa in CBOM-filer nedan för analys.";
 /* ---------- Publik tjänst (backend) ---------- */
 let API=null,SESS={},PEND=null;
-let ADMTOK="",ADMMAIL="";
+let ADMTOK="",ADMMAIL="",CUSTTOK="",CUSTMAIL="",CUSTNAME="";
+try{CUSTTOK=sessionStorage.getItem("cbom-customer-token")||"";CUSTMAIL=sessionStorage.getItem("cbom-customer-email")||"";CUSTNAME=sessionStorage.getItem("cbom-customer-name")||""}catch(e){}
+function custLogout(){CUSTTOK="";CUSTMAIL="";CUSTNAME="";try{for(const k of ["cbom-customer-token","cbom-customer-email","cbom-customer-name"])sessionStorage.removeItem(k)}catch(e){}$("#custBar").hidden=true;if(API&&API.accounts)$("#acctLink").hidden=false}
+function showCustBar(){if(!CUSTTOK||ADMTOK)return;$("#custBar").hidden=false;$("#acctLink").hidden=true;$("#custName").textContent=CUSTNAME;$("#custMail").textContent=CUSTMAIL;trNode($("#custBar"))}
 try{ADMTOK=sessionStorage.getItem("cbom-admin-token")||"";ADMMAIL=sessionStorage.getItem("cbom-admin-email")||""}catch(e){}
 function adminLogout(){ADMTOK="";ADMMAIL="";try{sessionStorage.removeItem("cbom-admin-token");sessionStorage.removeItem("cbom-admin-email")}catch(e){}$("#adminBar").hidden=true;$("#consent").closest("p").hidden=false;$("#target").dataset.svplaceholder="example.org";trNode(document.querySelector("main"))}
 function showAdminBar(){if(!ADMTOK)return;$("#adminBar").hidden=false;$("#adminMail").textContent=ADMMAIL;$("#consent").closest("p").hidden=true;$("#target").dataset.svplaceholder="example.org eller example.org:8443";trNode(document.querySelector("main"))}
@@ -590,7 +601,7 @@ async function post(url,body){
   return{ok:r.ok,status:r.status,j};
 }
 try{fetch("/api/config").then(r=>r.ok?r.json():null).then(j=>{
-  if(!j||!j.mode)return;API=j;showAdminBar();
+  if(!j||!j.mode)return;API=j;showAdminBar();showCustBar();if(j.accounts&&!CUSTTOK&&!ADMTOK){$("#acctLink").hidden=false;trNode($("#acctLink"))}
   $("#pqc").closest("p").hidden=true;$("#apiBox").hidden=false;
   $("#pqcRow").hidden=true;if(!eps.length)$("#importCard").open=false;
   $("#scanNote").textContent=j.mode==="email"?"Skanningen körs på vår server, tar under en minut och testar även hybrid PQC. Innan du skannar bekräftar du namn och e-postadress med en engångskod.":"Skanningen körs på vår server, tar under en minut och testar även hybrid PQC. Skanna bara webbplatser du äger eller har tillstånd att testa.";
@@ -617,9 +628,10 @@ async function apiScan(){
   if(!ADMTOK&&!$("#consent").checked){smsg("Bekräfta att du äger webbplatsen eller har tillstånd att skanna den.",true);$("#consent").closest("p").classList.add("need");$("#consent").focus();return}
   $("#mailBox").hidden=true;smsg("Skannar "+h+" … det tar vanligtvis 20–40 sekunder. Lämna inte sidan.","busy");setBusy(true);
   try{
-    const res=await post("/api/scan",{host:h,port:+p,token:ADMTOK||SESS[h]||""});
+    const res=await post("/api/scan",{host:h,port:+p,token:ADMTOK||CUSTTOK||SESS[h]||""});
     if(!res.ok){
       if(res.j.code==="email_required"&&ADMTOK){adminLogout();smsg("Admin-sessionen har gått ut. Logga in som admin igen, eller bekräfta med e-post.",true);return}
+      if((res.j.code==="email_required"||res.j.code==="customer_inactive")&&CUSTTOK&&!ADMTOK){custLogout();smsg(res.j.code==="customer_inactive"?res.j.error:"Kundsessionen har gått ut. Logga in igen.",true);return}
       if(res.j.code==="email_required"){PEND={host:h};showMail(h);smsg("Bekräfta din e-postadress för att skanna "+h+".");return}
       smsg(res.j.error||("Fel "+res.status),true);return;
     }
@@ -792,6 +804,7 @@ function doExport(k,id){
   try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click()}catch(e){}
 }
 $("#adminOut").onclick=()=>{adminLogout();smsg("Du är utloggad som admin.")};
+$("#custOut").onclick=()=>{custLogout();smsg("Du är utloggad från kundkontot.")};
 document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
 (function(){let l="";try{l=sessionStorage.getItem("cbom-lang")||""}catch(e){}
   if(l!=="sv"&&l!=="en")l=(navigator.language||"").toLowerCase().startsWith("sv")?"sv":"en";

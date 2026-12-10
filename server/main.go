@@ -340,26 +340,27 @@ func orderIPs(in []net.IP) []net.IP {
 // ---------------------------------------------------------------------------
 
 type server struct {
-	cfg     config
-	mail    mailer
-	sem     chan struct{}
-	mu      sync.Mutex
-	ips     map[string][]time.Time
-	scans   map[string][]time.Time
-	hosts   map[string]time.Time
-	rl      map[string][]time.Time
-	pend    map[string]*pending
-	day     string
-	dayN    int
-	mailDay string
-	mailN   int
-	hist    []histEntry
-	dyn     []string
-	db      *upstash
-	owners  map[string][]string
-	totpOK  map[string]int64       // senast godkända tidssteg per administratör (skydd mot återanvända koder)
-	mfaKeys map[string][]byte      // nycklar som administratörer har registrerat själva
-	mfaPend map[string]*mfaPending // påbörjade registreringar
+	cfg       config
+	mail      mailer
+	sem       chan struct{}
+	mu        sync.Mutex
+	ips       map[string][]time.Time
+	scans     map[string][]time.Time
+	hosts     map[string]time.Time
+	rl        map[string][]time.Time
+	pend      map[string]*pending
+	day       string
+	dayN      int
+	mailDay   string
+	mailN     int
+	hist      []histEntry
+	dyn       []string
+	db        *upstash
+	owners    map[string][]string
+	totpOK    map[string]int64       // senast godkända tidssteg per administratör (skydd mot återanvända koder)
+	mfaKeys   map[string][]byte      // nycklar som administratörer har registrerat själva
+	mfaPend   map[string]*mfaPending // påbörjade registreringar
+	customers map[string]*customer   // kundkonton med obegränsade skanningar
 }
 
 func (s *server) mac(msg string) string {
@@ -512,6 +513,8 @@ type pending struct {
 	exp      time.Time
 	attempts int
 	admin    bool
+	role     string // "admin" eller "customer" (admin=true betyder admin)
+	totpOnly bool   // appen är registrerad: koden från appen räcker, inget mejl skickas
 }
 
 type session struct {
@@ -1083,33 +1086,36 @@ func (s *server) mfaStorage() string {
 	return "memory"
 }
 
-// mfaAuth godtar en registreringssession (direkt efter e-postinloggning) eller en vanlig adminsession.
-func (s *server) mfaAuth(w http.ResponseWriter, r *http.Request) (email string, full bool, ok bool) {
+// mfaAuth godtar en registreringssession (direkt efter e-postinloggning) eller en inloggad session,
+// för administratörer och kunder.
+func (s *server) mfaAuth(w http.ResponseWriter, r *http.Request) (email, role string, full bool, ok bool) {
 	if r.Method != http.MethodPost {
 		writeErr(w, http.StatusMethodNotAllowed, "method", "Använd POST.")
-		return "", false, false
+		return "", "", false, false
 	}
 	if !sameOrigin(r) {
 		writeErr(w, http.StatusForbidden, "origin", "Otillåtet ursprung.")
-		return "", false, false
+		return "", "", false, false
 	}
 	if !s.cfg.adminMFA {
 		writeErr(w, http.StatusBadRequest, "mfa_off", "Tvåstegsverifiering är inte påslagen (ADMIN_MFA).")
-		return "", false, false
+		return "", "", false, false
 	}
 	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if ss, valid := s.checkSession(got, "admin-enroll"); valid && s.isAdminEmail(ss.Email) {
-		return ss.Email, false, true
-	}
-	if ss, valid := s.checkSession(got, "admin"); valid && s.isAdminEmail(ss.Email) {
-		return ss.Email, true, true
+	for _, role := range []string{roleAdmin, roleCustomer} {
+		if ss, valid := s.checkSession(got, role+"-enroll"); valid && s.roleAllowed(role, ss.Email) {
+			return ss.Email, role, false, true
+		}
+		if ss, valid := s.checkSession(got, role); valid && s.roleAllowed(role, ss.Email) {
+			return ss.Email, role, true, true
+		}
 	}
 	writeErr(w, http.StatusUnauthorized, "unauthorized", "Inte inloggad, eller sessionen har gått ut.")
-	return "", false, false
+	return "", "", false, false
 }
 
 func (s *server) handleMFASetup(w http.ResponseWriter, r *http.Request) {
-	email, full, ok := s.mfaAuth(w, r)
+	email, _, full, ok := s.mfaAuth(w, r)
 	if !ok {
 		return
 	}
@@ -1144,7 +1150,7 @@ func (s *server) handleMFASetup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleMFAActivate(w http.ResponseWriter, r *http.Request) {
-	email, _, ok := s.mfaAuth(w, r)
+	email, role, _, ok := s.mfaAuth(w, r)
 	if !ok {
 		return
 	}
@@ -1193,9 +1199,8 @@ func (s *server) handleMFAActivate(w http.ResponseWriter, r *http.Request) {
 	s.mfaKeys[email] = key
 	delete(s.mfaPend, email)
 	s.mu.Unlock()
-	s.record(s.adminEntry(r, email, "", "mfa-enroll"))
-	tok := s.signSession(session{Host: "admin", Email: email, Exp: time.Now().Add(30 * time.Minute).Unix()})
-	writeJSON(w, http.StatusOK, obj{"token": tok, "email": email, "expires_in": 1800})
+	s.record(s.roleEntry(r, role, email, "", "mfa-enroll"))
+	writeJSON(w, http.StatusOK, s.fullSession(role, email))
 }
 
 // handleAdminMFA visar vilka administratörer som har registrerat appen (GET) och nollställer en (POST).
@@ -1228,7 +1233,7 @@ func (s *server) handleAdminMFA(w http.ResponseWriter, r *http.Request) {
 		delete(s.mfaPend, email)
 		s.mu.Unlock()
 		if !found {
-			writeErr(w, http.StatusNotFound, "not_found", "Administratören har ingen registrerad app.")
+			writeErr(w, http.StatusNotFound, "not_found", "Kontot har ingen registrerad app.")
 			return
 		}
 		if s.db != nil {
@@ -1259,12 +1264,298 @@ func (s *server) handleAdminMFA(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, obj{"mfa": s.cfg.adminMFA, "items": items, "storage": s.mfaStorage()})
 }
 
+// ---------------------------------------------------------------------------
+// Kundkonton: obegränsade skanningar för betalande kunder. Läggs till, avaktiveras och
+// raderas av administratörer; allt loggas i adminloggen.
+// ---------------------------------------------------------------------------
+
+const customerKey = "cbom:customers"
+
+type customer struct {
+	Email     string    `json:"email"`
+	Name      string    `json:"name"`
+	Note      string    `json:"note,omitempty"`
+	Active    bool      `json:"active"`
+	Created   time.Time `json:"created"`
+	CreatedBy string    `json:"created_by"`
+	LastLogin time.Time `json:"last_login,omitempty"`
+}
+
+func (s *server) activeCustomer(email string) (customer, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.customers[email]
+	if !ok || !c.Active {
+		return customer{}, false
+	}
+	return *c, true
+}
+
+func (s *server) saveCustomer(ctx context.Context, c customer) error {
+	if s.db == nil {
+		return nil
+	}
+	raw, _ := json.Marshal(c)
+	_, err := s.db.do(ctx, "HSET", customerKey, c.Email, string(raw))
+	return err
+}
+
+func (s *server) loadCustomers() {
+	if s.db == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	res, err := s.db.do(ctx, "HGETALL", customerKey)
+	if err != nil {
+		log.Printf("kunde inte läsa kundkonton från Upstash: %v", err)
+		return
+	}
+	var flat []string
+	if err := json.Unmarshal(res, &flat); err != nil {
+		log.Printf("kunde inte läsa kundkonton: %v", err)
+		return
+	}
+	m := map[string]*customer{}
+	for i := 0; i+1 < len(flat); i += 2 {
+		var c customer
+		if json.Unmarshal([]byte(flat[i+1]), &c) == nil && c.Email != "" {
+			m[c.Email] = &c
+		}
+	}
+	s.mu.Lock()
+	s.customers = m
+	s.mu.Unlock()
+}
+
+// touchCustomer sparar senaste inloggning (fel loggas men stoppar inte inloggningen).
+func (s *server) touchCustomer(email string) {
+	s.mu.Lock()
+	c, ok := s.customers[email]
+	if ok {
+		c.LastLogin = time.Now().UTC()
+	}
+	var cp customer
+	if ok {
+		cp = *c
+	}
+	s.mu.Unlock()
+	if ok {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if err := s.saveCustomer(ctx, cp); err != nil {
+			log.Printf("kunde inte spara kundkonto i Upstash: %v", err)
+		}
+		cancel()
+	}
+}
+
+func (s *server) customerItems() []obj {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []obj{}
+	for _, c := range s.customers {
+		app := "none"
+		if _, ok := s.cfg.adminTOTP[c.Email]; ok {
+			app = "env"
+		} else if _, ok := s.mfaKeys[c.Email]; ok {
+			app = "app"
+		}
+		item := obj{"email": c.Email, "name": c.Name, "note": c.Note, "active": c.Active, "created": c.Created, "created_by": c.CreatedBy, "app": app}
+		if !c.LastLogin.IsZero() {
+			item["last_login"] = c.LastLogin
+		}
+		out = append(out, item)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i]["email"].(string) < out[j]["email"].(string) })
+	return out
+}
+
+func (s *server) customersReply(w http.ResponseWriter) {
+	writeJSON(w, http.StatusOK, obj{"items": s.customerItems(), "storage": s.mfaStorage(), "mfa": s.cfg.adminMFA})
+}
+
+var nameRe = regexp.MustCompile(`^[\p{L}\p{N} .,&'()/-]{1,100}$`)
+
+// handleAdminCustomers listar kundkonton (GET) och lägger till ett (POST).
+func (s *server) handleAdminCustomers(w http.ResponseWriter, r *http.Request) {
+	who, ok := s.adminOK(w, r)
+	if !ok {
+		return
+	}
+	if r.Method != http.MethodPost {
+		s.customersReply(w)
+		return
+	}
+	if !sameOrigin(r) {
+		writeErr(w, http.StatusForbidden, "origin", "Otillåtet ursprung.")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 2048)
+	var body struct {
+		Email string `json:"email"`
+		Name  string `json:"name"`
+		Note  string `json:"note"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(body.Email))
+	if a, err := mail.ParseAddress(email); err != nil || a.Address != email || !strings.Contains(email[strings.LastIndex(email, "@"):], ".") {
+		writeErr(w, http.StatusBadRequest, "bad_email", "Ange en giltig e-postadress.")
+		return
+	}
+	name := strings.TrimSpace(body.Name)
+	if !nameRe.MatchString(name) {
+		writeErr(w, http.StatusBadRequest, "bad_name", "Ange kundens namn eller företag (högst 100 tecken, inga specialtecken).")
+		return
+	}
+	note := strings.TrimSpace(body.Note)
+	if len([]rune(note)) > 300 || strings.ContainsAny(note, "<>") {
+		writeErr(w, http.StatusBadRequest, "bad_note", "Anteckningen får vara högst 300 tecken, utan < och >.")
+		return
+	}
+	s.mu.Lock()
+	if s.customers == nil {
+		s.customers = map[string]*customer{}
+	}
+	if _, exists := s.customers[email]; exists {
+		s.mu.Unlock()
+		writeErr(w, http.StatusConflict, "exists", "Det finns redan ett konto för adressen.")
+		return
+	}
+	c := customer{Email: email, Name: name, Note: note, Active: true, Created: time.Now().UTC(), CreatedBy: who}
+	s.customers[email] = &c
+	s.mu.Unlock()
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	err := s.saveCustomer(ctx, c)
+	cancel()
+	if err != nil {
+		s.mu.Lock()
+		delete(s.customers, email)
+		s.mu.Unlock()
+		log.Printf("kunde inte spara kundkonto i Upstash: %v", err)
+		writeErr(w, http.StatusServiceUnavailable, "storage", "Kunde inte spara kontot. Försök igen.")
+		return
+	}
+	s.record(s.adminEntry(r, who, email, "customer-add"))
+	s.customersReply(w)
+}
+
+// handleAdminCustomerUpdate aktiverar eller avaktiverar ett kundkonto.
+func (s *server) handleAdminCustomerUpdate(w http.ResponseWriter, r *http.Request) {
+	who, ok := s.adminOK(w, r)
+	if !ok {
+		return
+	}
+	if r.Method != http.MethodPost || !sameOrigin(r) {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 512)
+	var body struct {
+		Email  string `json:"email"`
+		Active bool   `json:"active"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(body.Email))
+	s.mu.Lock()
+	c, found := s.customers[email]
+	var cp customer
+	if found {
+		c.Active = body.Active
+		cp = *c
+	}
+	s.mu.Unlock()
+	if !found {
+		writeErr(w, http.StatusNotFound, "not_found", "Kontot finns inte.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	if err := s.saveCustomer(ctx, cp); err != nil {
+		log.Printf("kunde inte spara kundkonto i Upstash: %v", err)
+	}
+	cancel()
+	action := "customer-deactivate"
+	if body.Active {
+		action = "customer-activate"
+	}
+	s.record(s.adminEntry(r, who, email, action))
+	s.customersReply(w)
+}
+
+// handleAdminCustomerDelete raderar ett kundkonto och dess registrerade app.
+func (s *server) handleAdminCustomerDelete(w http.ResponseWriter, r *http.Request) {
+	who, ok := s.adminOK(w, r)
+	if !ok {
+		return
+	}
+	if r.Method != http.MethodPost || !sameOrigin(r) {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 512)
+	var body struct {
+		Email string `json:"email"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(body.Email))
+	s.mu.Lock()
+	_, found := s.customers[email]
+	delete(s.customers, email)
+	keepKey := s.isAdminEmailLocked(email) // en administratör behåller sin app
+	_, hadKey := s.mfaKeys[email]
+	if !keepKey {
+		delete(s.mfaKeys, email)
+		delete(s.mfaPend, email)
+	}
+	s.mu.Unlock()
+	if !found {
+		writeErr(w, http.StatusNotFound, "not_found", "Kontot finns inte.")
+		return
+	}
+	if s.db != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		if _, err := s.db.do(ctx, "HDEL", customerKey, email); err != nil {
+			log.Printf("kunde inte radera kundkonto i Upstash: %v", err)
+		}
+		if hadKey && !keepKey {
+			if _, err := s.db.do(ctx, "HDEL", mfaKey, email); err != nil {
+				log.Printf("kunde inte ta bort nyckel för autentiseringsappen i Upstash: %v", err)
+			}
+		}
+		cancel()
+	}
+	s.record(s.adminEntry(r, who, email, "customer-delete"))
+	s.customersReply(w)
+}
+
+// isAdminEmailLocked är isAdminEmail för anrop som redan håller s.mu (läser bara konfigurationen).
+func (s *server) isAdminEmailLocked(email string) bool {
+	return hasStr(s.cfg.adminEmails, email)
+}
+
 func (s *server) handleAdminConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, obj{"email_login": len(s.cfg.adminEmails) > 0, "token_login": s.cfg.adminToken != "", "totp": s.cfg.adminMFA, "mfa": s.cfg.adminMFA})
 }
 
-// handleAdminLoginStart svarar alltid likadant, så att ingen kan ta reda på vilka adresser som är administratörer.
+// handleAdminLoginStart och handleAccountLoginStart svarar alltid likadant, så att ingen kan ta reda
+// på vilka adresser som är administratörer eller kunder.
 func (s *server) handleAdminLoginStart(w http.ResponseWriter, r *http.Request) {
+	s.loginStart(w, r, roleAdmin)
+}
+
+func (s *server) handleAccountLoginStart(w http.ResponseWriter, r *http.Request) {
+	s.loginStart(w, r, roleCustomer)
+}
+
+func (s *server) loginStart(w http.ResponseWriter, r *http.Request, role string) {
 	if r.Method != http.MethodPost {
 		writeErr(w, http.StatusMethodNotAllowed, "method", "Använd POST.")
 		return
@@ -1273,7 +1564,7 @@ func (s *server) handleAdminLoginStart(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusForbidden, "origin", "Otillåtet ursprung.")
 		return
 	}
-	if !s.allowN("adminstart:"+s.hashIP(s.clientIP(r)), 6, time.Hour) {
+	if !s.allowN(role+"start:"+s.hashIP(s.clientIP(r)), 6, time.Hour) {
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många försök. Försök igen senare.")
 		return
 	}
@@ -1287,16 +1578,28 @@ func (s *server) handleAdminLoginStart(w http.ResponseWriter, r *http.Request) {
 	}
 	email := strings.ToLower(strings.TrimSpace(body.Email))
 	id := newID()
-	if s.isAdminEmail(email) && s.allowN("adminmail:"+s.mac("email:" + email)[:16], 4, time.Hour) {
+	_, hasApp := s.totpKey(email)
+	if s.roleAllowed(role, email) && s.cfg.adminMFA && hasApp && s.allowN(role+"app:"+s.mac("email:" + email)[:16], 4, time.Hour) {
+		// Appen är registrerad: koden från appen räcker och inget mejl skickas. Svaret är detsamma
+		// som när ett mejl skickas, så det går inte att se vilka adresser som har konto eller app.
+		// Högst 4 försök per timme och adress, med 5 gissningar vardera.
+		s.mu.Lock()
+		s.pend[id] = &pending{email: email, admin: role == roleAdmin, role: role, totpOnly: true, exp: time.Now().Add(10 * time.Minute)}
+		s.mu.Unlock()
+	} else if s.roleAllowed(role, email) && !(s.cfg.adminMFA && hasApp) && s.allowN(role+"mail:"+s.mac("email:" + email)[:16], 4, time.Hour) {
 		code := newCode()
 		ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 		defer cancel()
-		text := fmt.Sprintf("Din inloggningskod för CBOM-analys admin är: %s\n\nKoden gäller i 10 minuter. Har du inte försökt logga in kan du bortse från det här meddelandet.\n", code)
-		if err := s.mail.send(ctx, email, "Inloggningskod för CBOM-analys admin", text); err != nil {
+		title := "CBOM-analys admin"
+		if role == roleCustomer {
+			title = "ditt konto på CBOM-analys"
+		}
+		text := fmt.Sprintf("Din inloggningskod för %s är: %s\n\nKoden gäller i 10 minuter. Har du inte försökt logga in kan du bortse från det här meddelandet.\n", title, code)
+		if err := s.mail.send(ctx, email, "Inloggningskod för "+title, text); err != nil {
 			log.Printf("kunde inte skicka admin-kod: %v", err)
 		} else {
 			s.mu.Lock()
-			s.pend[id] = &pending{email: email, admin: true, codeMAC: s.mac("code:" + id + ":" + code), exp: time.Now().Add(10 * time.Minute)}
+			s.pend[id] = &pending{email: email, admin: role == roleAdmin, role: role, codeMAC: s.mac("code:" + id + ":" + code), exp: time.Now().Add(10 * time.Minute)}
 			s.mu.Unlock()
 		}
 	}
@@ -1304,6 +1607,14 @@ func (s *server) handleAdminLoginStart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleAdminLoginConfirm(w http.ResponseWriter, r *http.Request) {
+	s.loginConfirm(w, r, roleAdmin)
+}
+
+func (s *server) handleAccountLoginConfirm(w http.ResponseWriter, r *http.Request) {
+	s.loginConfirm(w, r, roleCustomer)
+}
+
+func (s *server) loginConfirm(w http.ResponseWriter, r *http.Request, role string) {
 	if r.Method != http.MethodPost {
 		writeErr(w, http.StatusMethodNotAllowed, "method", "Använd POST.")
 		return
@@ -1312,7 +1623,7 @@ func (s *server) handleAdminLoginConfirm(w http.ResponseWriter, r *http.Request)
 		writeErr(w, http.StatusForbidden, "origin", "Otillåtet ursprung.")
 		return
 	}
-	if !s.allowN("adminconfirm:"+s.hashIP(s.clientIP(r)), 30, time.Hour) {
+	if !s.allowN(role+"confirm:"+s.hashIP(s.clientIP(r)), 30, time.Hour) {
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många försök. Försök igen senare.")
 		return
 	}
@@ -1328,7 +1639,7 @@ func (s *server) handleAdminLoginConfirm(w http.ResponseWriter, r *http.Request)
 	}
 	s.mu.Lock()
 	p, ok := s.pend[body.ID]
-	if ok && (!p.admin || time.Now().After(p.exp)) {
+	if ok && (pendingRole(p) != role || time.Now().After(p.exp)) {
 		ok = false
 	}
 	if !ok {
@@ -1343,31 +1654,26 @@ func (s *server) handleAdminLoginConfirm(w http.ResponseWriter, r *http.Request)
 		writeErr(w, http.StatusTooManyRequests, "too_many_attempts", "För många felaktiga försök. Begär en ny kod.")
 		return
 	}
-	good := hmac.Equal([]byte(s.mac("code:"+body.ID+":"+strings.TrimSpace(body.Code))), []byte(p.codeMAC))
+	totpOnly := p.totpOnly
+	good := !totpOnly && hmac.Equal([]byte(s.mac("code:"+body.ID+":"+strings.TrimSpace(body.Code))), []byte(p.codeMAC))
 	email := p.email
 	s.mu.Unlock()
-	if !good || !s.isAdminEmail(email) {
+	if totpOnly {
+		// Koden från appen. Samma felmeddelande som för e-postkoden.
+		good = s.checkTOTP(email, body.Code, time.Now())
+	}
+	if !good || !s.roleAllowed(role, email) {
 		writeErr(w, http.StatusBadRequest, "wrong_code", "Fel kod, eller så har koden gått ut.")
 		return
 	}
-	if s.cfg.adminMFA {
-		if _, has := s.totpKey(email); has {
-			// Steg 2: e-postkoden stämmer; nu behövs koden från appen. Försöken räknas fortfarande.
-			if strings.TrimSpace(body.TOTP) == "" {
-				writeJSON(w, http.StatusOK, obj{"need_totp": true})
-				return
-			}
-			if !s.checkTOTP(email, body.TOTP, time.Now()) {
-				writeErr(w, http.StatusBadRequest, "wrong_totp", "Fel kod från autentiseringsappen. Vänta på nästa kod och försök igen.")
-				return
-			}
-		} else {
-			// Första inloggningen: administratören får registrera appen, men inget annat.
+	if s.cfg.adminMFA && !totpOnly {
+		if _, has := s.totpKey(email); !has {
+			// Första inloggningen: kontot får registrera appen, men inget annat.
 			s.mu.Lock()
 			delete(s.pend, body.ID)
 			s.mu.Unlock()
-			s.record(s.adminEntry(r, email, "", "login-enroll"))
-			tok := s.signSession(session{Host: "admin-enroll", Email: email, Exp: time.Now().Add(10 * time.Minute).Unix()})
+			s.record(s.roleEntry(r, role, email, "", "login-enroll"))
+			tok := s.signSession(session{Host: role + "-enroll", Email: email, Exp: time.Now().Add(10 * time.Minute).Unix()})
 			writeJSON(w, http.StatusOK, obj{"enroll": true, "token": tok, "email": email})
 			return
 		}
@@ -1375,9 +1681,58 @@ func (s *server) handleAdminLoginConfirm(w http.ResponseWriter, r *http.Request)
 	s.mu.Lock()
 	delete(s.pend, body.ID)
 	s.mu.Unlock()
-	s.record(s.adminEntry(r, email, "", "login"))
-	tok := s.signSession(session{Host: "admin", Email: email, Exp: time.Now().Add(30 * time.Minute).Unix()})
-	writeJSON(w, http.StatusOK, obj{"token": tok, "email": email, "expires_in": 1800})
+	s.record(s.roleEntry(r, role, email, "", "login"))
+	writeJSON(w, http.StatusOK, s.fullSession(role, email))
+}
+
+const (
+	roleAdmin    = "admin"
+	roleCustomer = "customer"
+)
+
+func pendingRole(p *pending) string {
+	if p.admin {
+		return roleAdmin
+	}
+	return p.role
+}
+
+func roleTTL(role string) time.Duration {
+	if role == roleCustomer {
+		return 8 * time.Hour // kunder skannar ofta under en arbetsdag
+	}
+	return 30 * time.Minute
+}
+
+func (s *server) roleAllowed(role, email string) bool {
+	if role == roleAdmin {
+		return s.isAdminEmail(email)
+	}
+	_, ok := s.activeCustomer(email)
+	return ok
+}
+
+// roleEntry loggar i adminloggen: händelsen "admin" för administratörer och "customer" för kunder.
+func (s *server) roleEntry(r *http.Request, role, email, detail, action string) histEntry {
+	e := s.adminEntry(r, email, detail, action)
+	if role == roleCustomer {
+		e.Event = "customer"
+	}
+	return e
+}
+
+// fullSession skapar en inloggad session och svaret till webbläsaren.
+func (s *server) fullSession(role, email string) obj {
+	ttl := roleTTL(role)
+	tok := s.signSession(session{Host: role, Email: email, Exp: time.Now().Add(ttl).Unix()})
+	out := obj{"token": tok, "email": email, "expires_in": int(ttl.Seconds())}
+	if role == roleCustomer {
+		if c, ok := s.activeCustomer(email); ok {
+			out["name"] = c.Name
+		}
+		s.touchCustomer(email)
+	}
+	return out
 }
 
 // csvSafe förhindrar att kalkylprogram tolkar fält som formler.
@@ -1404,7 +1759,7 @@ func (s *server) handleAdminHistory(w http.ResponseWriter, r *http.Request) {
 	var out []histEntry
 	for i := len(s.hist) - 1; i >= 0; i-- {
 		e := s.hist[i]
-		if ev != "" && e.Event != ev {
+		if ev != "" && !hasStr(strings.Split(ev, ","), e.Event) {
 			continue
 		}
 		if q == "" || strings.Contains(strings.ToLower(e.Host+" "+e.Email+" "+e.Name+" "+e.IP+" "+e.Event+" "+e.Result), q) {
@@ -2754,7 +3109,24 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 	if ss, valid := s.checkSession(body.Token, "admin"); valid && s.isAdminEmail(ss.Email) {
 		adminWho = ss.Email // administratörer slipper e-postverifiering och väntetid, men loggas
 	}
-	unlimited := adminWho != ""
+	custWho, custName := "", ""
+	if adminWho == "" {
+		if ss, valid := s.checkSession(body.Token, roleCustomer); valid {
+			c, active := s.activeCustomer(ss.Email)
+			if !active {
+				logf(host, "customer_inactive")
+				writeErr(w, http.StatusForbidden, "customer_inactive", "Kontot är avaktiverat. Kontakta oss om du har frågor.")
+				return
+			}
+			custWho, custName = ss.Email, c.Name
+			if s.cfg.emailPolicy == "domain" && !s.emailAllowed(custWho, host) {
+				logf(host, "domain_not_allowed")
+				writeErr(w, http.StatusForbidden, "domain_not_allowed", "Ditt konto får skanna domäner som hör till din e-postadress, och domäner som vi har kopplat till kontot. Kontakta oss för att lägga till fler.")
+				return
+			}
+		}
+	}
+	unlimited := adminWho != "" || custWho != "" // kunder med konto har obegränsade skanningar
 	if !unlimited {
 		if ss, valid := s.checkSession(body.Token, host); valid && s.isUnlimited(ss.Email) {
 			unlimited = true
@@ -2786,6 +3158,11 @@ func (s *server) handleScan(w http.ResponseWriter, r *http.Request) {
 		sEmail, sName = adminWho, "admin"
 		if s.cfg.logIdentity {
 			who = "admin:" + s.mac("email:" + adminWho)[:10]
+		}
+	} else if custWho != "" {
+		sEmail, sName = custWho, custName+" (kund)"
+		if s.cfg.logIdentity {
+			who = "kund:" + s.mac("email:" + custWho)[:10]
 		}
 	} else if s.cfg.mode == "email" {
 		ss, ok := s.checkSession(body.Token, host)
@@ -2882,6 +3259,7 @@ func main() {
 	s.loadBlocks()
 	s.loadOwners()
 	s.loadMFA()
+	s.loadCustomers()
 	if cfg.adminMFA && s.db == nil {
 		log.Println("VARNING: tvåstegsverifiering utan Upstash: registrerade appar glöms vid omstart och måste registreras igen")
 	}
@@ -2903,7 +3281,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, obj{"mode": cfg.mode, "email_policy": cfg.emailPolicy})
+		writeJSON(w, http.StatusOK, obj{"mode": cfg.mode, "email_policy": cfg.emailPolicy, "accounts": s.mail != nil})
 	})
 	mux.HandleFunc("/api/scan", s.handleScan)
 	if cfg.mode == "email" {
@@ -2918,6 +3296,9 @@ func main() {
 		mux.HandleFunc("/admin/api/owners", s.handleAdminOwners)
 		mux.HandleFunc("/admin/api/owners/remove", s.handleAdminOwnerRemove)
 		mux.HandleFunc("/admin/api/gdpr", s.handleAdminGDPR)
+		mux.HandleFunc("/admin/api/customers", s.handleAdminCustomers)
+		mux.HandleFunc("/admin/api/customers/update", s.handleAdminCustomerUpdate)
+		mux.HandleFunc("/admin/api/customers/delete", s.handleAdminCustomerDelete)
 	}
 	if len(cfg.adminEmails) > 0 {
 		mux.HandleFunc("/admin/api/login/start", s.handleAdminLoginStart)
@@ -2925,6 +3306,13 @@ func main() {
 		mux.HandleFunc("/admin/api/mfa/setup", s.handleMFASetup)
 		mux.HandleFunc("/admin/api/mfa/activate", s.handleMFAActivate)
 		mux.HandleFunc("/admin/api/mfa", s.handleAdminMFA)
+	}
+	if s.mail != nil {
+		// Kundkonton loggar in med samma metod som administratörer.
+		mux.HandleFunc("/api/account/login/start", s.handleAccountLoginStart)
+		mux.HandleFunc("/api/account/login/confirm", s.handleAccountLoginConfirm)
+		mux.HandleFunc("/api/account/mfa/setup", s.handleMFASetup)
+		mux.HandleFunc("/api/account/mfa/activate", s.handleMFAActivate)
 	}
 	if os.Getenv("ENABLE_WHOAMI") == "true" {
 		// Hjälp vid driftsättning: visar vilken klient-IP servern ser. Stäng av när du verifierat.

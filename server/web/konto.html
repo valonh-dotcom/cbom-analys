@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kundkonto – CBOM-analys</title>
+<style>
+:root{--bg:#eef2f5;--panel:#fff;--ink:#14212b;--muted:#566874;--line:#d3dce3;--accent:#4b3bd6;--ok:#1b7a50;--okbg:#dff3e8;--bad:#a8231b;--badbg:#fbdcd8;--warn:#8a5a00;--warnbg:#fbeccb;--info:#4b3bd6;--infobg:#dcebf5;--neu:#4a5d6b;--neubg:#e3e9ee;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a22;--panel:#172530;--ink:#e6eef3;--muted:#98aab7;--line:#2b3d4a;--accent:#a99cff;--ok:#6fd3a0;--okbg:#14392a;--bad:#ff9e94;--badbg:#46201c;--warn:#f0c060;--warnbg:#3d2f0c;--info:#a99cff;--infobg:#14344a;--neu:#a6b8c4;--neubg:#22313c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+.shell{max-width:1120px;margin:0 auto;padding:16px 16px 64px}
+header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+header.top h1{font-size:1.4rem;margin:0;flex:1 1 auto}
+.chip{background:var(--neubg);color:var(--neu);border-radius:99px;padding:3px 12px;font-size:.9rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+h2{font-size:1.1rem;margin:0 0 4px}
+label{display:block;font-weight:600;margin:0 0 4px}
+input,select,button{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+button{background:var(--panel);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:700}
+button.danger{color:var(--bad);border-color:var(--bad)}
+button:disabled{opacity:.6;cursor:progress}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.field{flex:1 1 220px}.field input,.field select{width:100%}
+.note{color:var(--muted);font-size:.92rem;margin:6px 0 0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 16px}
+.tabs button[aria-selected=true]{border-color:var(--accent);font-weight:700}
+.toast{position:sticky;top:8px;z-index:5;display:flex;gap:10px;align-items:flex-start;border-radius:8px;padding:10px 14px;margin-bottom:12px;border:1px solid var(--line);background:var(--infobg);color:var(--ink)}
+.toast[hidden]{display:none}.toast.ok{background:var(--okbg);color:var(--ok);border-color:var(--ok)}.toast.err{background:var(--badbg);color:var(--bad);border-color:var(--bad)}
+.toast span{flex:1}.toast button{padding:0 8px;border:0;background:none;color:inherit}
+.banner{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin-bottom:16px}
+.scroll{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);color:var(--muted);font-weight:600;z-index:1}
+tbody tr:hover{background:var(--neubg)}
+td.wrapc{white-space:normal;word-break:break-word}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:.88rem}
+.b{display:inline-block;border-radius:99px;padding:1px 10px;font-size:.82rem;font-weight:600}
+.b.ok{background:var(--okbg);color:var(--ok)}.b.bad{background:var(--badbg);color:var(--bad)}.b.warn{background:var(--warnbg);color:var(--warn)}.b.info{background:var(--infobg);color:var(--info)}.b.neu{background:var(--neubg);color:var(--neu)}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+.steps{display:flex;gap:8px;color:var(--muted);font-size:.9rem;margin:0 0 12px}.steps b{color:var(--ink)}
+details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
+[hidden]{display:none!important}
+a.btnlink{display:inline-block;padding:8px 12px;border-radius:8px;text-decoration:none}a.btnlink.primary{background:var(--accent);color:var(--panel);font-weight:700}
+.row[role=group] button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+.enroll{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;margin-top:12px}
+.qrbox{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;line-height:0}
+.enroll ol{margin:0 0 10px;padding-left:20px}.enroll li{margin:0 0 6px}
+.keytxt{font-family:ui-monospace,Consolas,monospace;font-size:1rem;letter-spacing:.04em;word-break:break-all}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="top">
+  <h1 data-en="Customer account – CBOM-analys">Kundkonto – CBOM-analys</h1>
+  <div class="row" role="group" aria-label="Språk / Language"><button type="button" data-lang="sv">Svenska</button><button type="button" data-lang="en">English</button></div>
+  <a href="/" data-en="To the scanner">Till skannern</a>
+</header>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button id="toastClose" aria-label="Stäng meddelande">✕</button></div>
+
+<section class="card" id="doneCard" hidden>
+  <h2 data-en="You are signed in">Du är inloggad</h2>
+  <p><b id="doneName"></b> (<span id="doneMail"></span>)</p>
+  <p class="note" data-en="Your account has unlimited scans. The session lasts 8 hours.">Ditt konto har obegränsade skanningar. Sessionen gäller i 8 timmar.</p>
+  <div class="row" style="margin-top:12px"><a class="btnlink primary" href="/" data-en="Go to the scanner">Gå till skannern</a><button id="logout" data-en="Sign out">Logga ut</button></div>
+</section>
+
+<section class="card" id="loginCard">
+  <h2 data-en="Sign in with your customer account">Logga in med kundkonto</h2>
+  <p class="steps"><b id="s1" data-en="1. Your email address">1. Din e-postadress</b><span>→</span><span id="s2" data-en="2. Code">2. Kod</span><span id="s3sep" hidden>→</span><span id="s3" hidden data-en="3. Code from the app">3. Kod från appen</span></p>
+  <div id="loginBox">
+    <div class="row" id="step1">
+      <div class="field"><label for="email" data-en="Email address">E-postadress</label><input id="email" type="email" autocomplete="email" placeholder="namn@foretag.se"></div>
+      <button class="primary" id="sendCode" data-en="Send code">Skicka kod</button>
+    </div>
+    <div class="row" id="step2" hidden>
+      <div class="field" style="max-width:220px"><label for="code" id="codeLabel" data-en="Code from the email or the app">Kod från e-posten eller appen</label><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="6 siffror"></div>
+      <div class="field" id="totpField" style="max-width:220px" hidden><label for="totp" data-en="Code from the authenticator app">Kod från autentiseringsappen</label><input id="totp" type="text" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="6 siffror"></div>
+      <button class="primary" id="confirmCode" data-en="Sign in">Logga in</button>
+      <button id="backBtn" data-en="Back">Tillbaka</button>
+    </div>
+    <div id="enrollStep" hidden>
+      <h2 style="margin-top:8px" data-en="Register the authenticator app">Registrera autentiseringsappen</h2>
+      <p class="note" data-en="You do this once. After that you sign in with just the code from the app.">Det här gör du en gång. Därefter loggar du in med bara koden från appen.</p>
+      <div class="enroll" id="enrollBox"></div>
+    </div>
+  </div>
+  <p class="note" data-en="Customer accounts are created by Techstage AB and give unlimited scans. Would you like an account? Contact info@techstage.se. You get the same answer whether or not the address has an account.">Kundkonton skapas av Techstage AB och ger obegränsade skanningar. Vill du ha ett konto? Kontakta info@techstage.se. Du får samma besked oavsett om adressen har ett konto.</p>
+  <p class="note" id="noAccounts" hidden data-en="Customer accounts are not available right now.">Kundkonton är inte tillgängliga just nu.</p>
+  <p class="note"><a href="/villkor.html" data-href-en="/terms.html" data-en="Terms">Villkor</a> · <a href="/integritet.html" data-href-en="/privacy.html" data-en="Privacy">Integritet</a></p>
+</section>
+</div>
+
+<script src="/qr.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const KT="cbom-customer-token",KE="cbom-customer-email",KN="cbom-customer-name";
+const ss={get:k=>{try{return sessionStorage.getItem(k)||""}catch(e){return ""}},set:(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}},del:k=>{try{sessionStorage.removeItem(k)}catch(e){}}};
+let LANG=ss.get("cbom-lang")||((navigator.language||"").toLowerCase().startsWith("sv")?"sv":"en");
+let TOKEN="",LOGIN_ID="";
+const L=(sv,en)=>LANG==="en"?en:sv;
+function applyLang(){
+  document.documentElement.lang=LANG;
+  document.querySelectorAll("[data-en]").forEach(el=>{if(el.dataset.sv===undefined)el.dataset.sv=el.textContent;el.textContent=LANG==="en"?el.dataset.en:el.dataset.sv});
+  document.querySelectorAll("[data-href-en]").forEach(el=>{if(el.dataset.hrefSv===undefined)el.dataset.hrefSv=el.getAttribute("href");el.setAttribute("href",LANG==="en"?el.dataset.hrefEn:el.dataset.hrefSv)});
+  document.querySelectorAll("[data-lang]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lang===LANG?"true":"false"));
+  for(const id of ["#code","#totp"])$(id).placeholder=L("6 siffror","6 digits");
+  $("#email").placeholder=L("namn@foretag.se","name@company.com");
+}
+document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{LANG=b.dataset.lang;ss.set("cbom-lang",LANG);applyLang()});
+function toast(t,kind){const el=$("#toast");$("#toastText").textContent=t;el.className="toast "+(kind||"");el.hidden=!t}
+$("#toastClose").onclick=()=>toast("");
+function busy(btn,on,label){if(btn.dataset.l===undefined)btn.dataset.l=btn.textContent;btn.disabled=on;btn.textContent=(on&&label)?label:(btn.dataset.en&&LANG==="en"?btn.dataset.en:btn.dataset.sv||btn.dataset.l)}
+async function call(path,body){
+  const h={"Content-Type":"application/json"};if(TOKEN)h["Authorization"]="Bearer "+TOKEN;
+  const r=await fetch(path,{method:"POST",headers:h,body:JSON.stringify(body||{})});
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok)throw new Error(j.error||("Fel "+r.status));
+  return j;
+}
+function resetLogin(){
+  for(const id of ["#code","#totp"])$(id).value="";
+  $("#code").readOnly=false;$("#totpField").hidden=true;$("#enrollStep").hidden=true;$("#enrollBox").innerHTML="";
+  $("#step2").hidden=true;$("#step1").hidden=false;TOKEN="";
+  for(const [id,w] of [["#s1","700"],["#s2","400"],["#s3","400"]])$(id).style.fontWeight=w;
+}
+function signedIn(j){
+  ss.set(KT,j.token);ss.set(KE,j.email);ss.set(KN,j.name||"");
+  location.href="/";
+}
+function showDone(){
+  $("#loginCard").hidden=true;$("#doneCard").hidden=false;$("#doneName").textContent=ss.get(KN);$("#doneMail").textContent=ss.get(KE);
+}
+$("#logout").onclick=()=>{for(const k of [KT,KE,KN])ss.del(k);$("#doneCard").hidden=true;$("#loginCard").hidden=false;resetLogin();toast(L("Du är utloggad.","You are signed out."),"")};
+$("#sendCode").onclick=async()=>{
+  const email=$("#email").value.trim();if(!email){toast(L("Ange din e-postadress.","Enter your email address."),"err");$("#email").focus();return}
+  busy($("#sendCode"),true,L("Skickar…","Sending…"));
+  try{const j=await call("/api/account/login/start",{email});
+    LOGIN_ID=j.id;$("#step1").hidden=true;$("#step2").hidden=false;$("#s1").style.fontWeight="400";$("#s2").style.fontWeight="700";$("#code").focus();
+    toast(L("Har du registrerat autentiseringsappen anger du koden från appen. Annars har vi skickat en kod till e-posten, om adressen har ett kundkonto (kolla även skräpposten).","If you have registered the authenticator app, enter the code from the app. Otherwise we have sent a code to the email address, if it has a customer account (check your spam folder too)."),"")
+  }catch(e){toast(e.message,"err")}finally{busy($("#sendCode"),false)}
+};
+$("#backBtn").onclick=()=>{resetLogin();$("#email").focus()};
+$("#confirmCode").onclick=async()=>{
+  const code=$("#code").value.replace(/\s/g,"");if(!/^\d{6}$/.test(code)){toast(L("Ange den 6-siffriga koden.","Enter the 6-digit code."),"err");$("#code").focus();return}
+  const askTotp=!$("#totpField").hidden,totp=$("#totp").value.replace(/\s/g,"");
+  if(askTotp&&!/^\d{6}$/.test(totp)){toast(L("Ange den 6-siffriga koden från autentiseringsappen.","Enter the 6-digit code from the authenticator app."),"err");$("#totp").focus();return}
+  busy($("#confirmCode"),true,L("Kontrollerar…","Checking…"));
+  try{const j=await call("/api/account/login/confirm",{id:LOGIN_ID,code,totp:askTotp?totp:""});
+    if(j.need_totp){$("#code").readOnly=true;$("#totpField").hidden=false;$("#s2").style.fontWeight="400";$("#s3").style.fontWeight="700";$("#totp").focus();toast(L("Ange koden som autentiseringsappen visar just nu.","Enter the code the authenticator app shows right now."),"");return}
+    if(j.enroll){toast("");TOKEN=j.token;await startEnroll();return}
+    signedIn(j);
+  }catch(e){toast(e.message,"err")}finally{busy($("#confirmCode"),false);$("#totp").value=""}
+};
+$("#code").addEventListener("keydown",e=>{if(e.key==="Enter")$("#confirmCode").click()});
+$("#totp").addEventListener("keydown",e=>{if(e.key==="Enter")$("#confirmCode").click()});
+$("#email").addEventListener("keydown",e=>{if(e.key==="Enter")$("#sendCode").click()});
+async function startEnroll(){
+  $("#step2").hidden=true;$("#enrollStep").hidden=false;$("#s2").style.fontWeight="400";$("#s3").style.fontWeight="700";
+  const box=$("#enrollBox");
+  try{
+    const j=await call("/api/account/mfa/setup",{});
+    box.innerHTML='<div class="qrbox">'+qrSVG(j.uri,220)+'</div><div style="flex:1 1 280px"><ol>'
+     +'<li>'+L("Öppna <b>Google Authenticator</b> eller <b>Microsoft Authenticator</b> i telefonen och tryck på <b>+</b>.","Open <b>Google Authenticator</b> or <b>Microsoft Authenticator</b> on your phone and tap <b>+</b>.")+'</li>'
+     +'<li>'+L("Välj <b>Skanna en QR-kod</b> och skanna koden till vänster.","Choose <b>Scan a QR code</b> and scan the code on the left.")+'</li>'
+     +'<li>'+L("Skriv in den 6-siffriga koden som appen visar.","Enter the 6-digit code the app shows.")+'</li></ol>'
+     +'<div class="row"><div class="field" style="max-width:220px"><label>'+L("Kod från appen","Code from the app")+'</label><input class="enrollCode" type="text" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="'+L("6 siffror","6 digits")+'"></div><button class="primary enrollGo">'+L("Aktivera","Activate")+'</button></div>'
+     +'<details><summary>'+L("Kan du inte skanna? Ange nyckeln manuellt","Can't scan? Enter the key manually")+'</summary><p class="note">'+L("Konto","Account")+': <b class="acct"></b></p><p class="keytxt"></p><p class="note">'+L("Välj tidsbaserad. Visa inte nyckeln för någon annan.","Choose time-based. Do not show the key to anyone else.")+'</p></details></div>';
+    box.querySelector(".acct").textContent=j.account;box.querySelector(".keytxt").textContent=j.secret.replace(/(.{4})/g,"$1 ").trim();
+    const inp=box.querySelector(".enrollCode"),btn=box.querySelector(".enrollGo");
+    const go=async()=>{
+      const totp=inp.value.replace(/\s/g,"");
+      if(!/^\d{6}$/.test(totp)){toast(L("Ange den 6-siffriga koden från appen.","Enter the 6-digit code from the app."),"err");inp.focus();return}
+      btn.disabled=true;
+      try{const r=await call("/api/account/mfa/activate",{totp});signedIn(r)}
+      catch(e){toast(e.message,"err");inp.value="";inp.focus()}finally{btn.disabled=false}
+    };
+    btn.onclick=go;inp.addEventListener("keydown",e=>{if(e.key==="Enter")go()});inp.focus();
+  }catch(e){toast(e.message,"err")}
+}
+applyLang();
+if(ss.get(KT))showDone();
+fetch("/api/config").then(r=>r.ok?r.json():null).then(c=>{if(!c||!c.accounts){$("#loginBox").hidden=true;$("#noAccounts").hidden=false}}).catch(()=>{});
+</script>
+</body>
+</html>
