@@ -361,6 +361,7 @@ type server struct {
 	mfaKeys   map[string][]byte      // nycklar som administratörer har registrerat själva
 	mfaPend   map[string]*mfaPending // påbörjade registreringar
 	customers map[string]*customer   // kundkonton med obegränsade skanningar
+	mailSync  bool                   // skicka e-post direkt i stället för i bakgrunden (tester)
 }
 
 func (s *server) mac(msg string) string {
@@ -1115,7 +1116,7 @@ func (s *server) mfaAuth(w http.ResponseWriter, r *http.Request) (email, role st
 }
 
 func (s *server) handleMFASetup(w http.ResponseWriter, r *http.Request) {
-	email, _, full, ok := s.mfaAuth(w, r)
+	email, role, full, ok := s.mfaAuth(w, r)
 	if !ok {
 		return
 	}
@@ -1123,9 +1124,25 @@ func (s *server) handleMFASetup(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "mfa_env", "Din nyckel kommer från ADMIN_TOTP i Render. Ändra den där.")
 		return
 	}
-	if _, has := s.totpKey(email); has && !full {
-		writeErr(w, http.StatusForbidden, "mfa_exists", "Appen är redan registrerad. Logga in med koden från appen.")
-		return
+	if _, has := s.totpKey(email); has {
+		if !full {
+			writeErr(w, http.StatusForbidden, "mfa_exists", "Appen är redan registrerad. Logga in med koden från appen.")
+			return
+		}
+		// Byte av telefon: kräver koden från den nuvarande appen, så att en kapad session
+		// inte räcker för att byta till en egen app.
+		r.Body = http.MaxBytesReader(w, r.Body, 512)
+		var cur struct {
+			TOTP string `json:"totp"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&cur)
+		if s.totpLocked(email) || !s.checkTOTP(email, cur.TOTP, time.Now()) {
+			if strings.TrimSpace(cur.TOTP) != "" {
+				s.totpFailed(r, role, email)
+			}
+			writeErr(w, http.StatusForbidden, "need_current_totp", "Ange koden från den app du använder i dag för att byta telefon.")
+			return
+		}
 	}
 	if !s.allowN("mfasetup:"+s.mac("email:" + email)[:16], 10, time.Hour) {
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många försök. Försök igen senare.")
@@ -1200,6 +1217,7 @@ func (s *server) handleMFAActivate(w http.ResponseWriter, r *http.Request) {
 	delete(s.mfaPend, email)
 	s.mu.Unlock()
 	s.record(s.roleEntry(r, role, email, "", "mfa-enroll"))
+	s.mfaNotice(email, "En autentiseringsapp har registrerats")
 	writeJSON(w, http.StatusOK, s.fullSession(role, email))
 }
 
@@ -1244,6 +1262,7 @@ func (s *server) handleAdminMFA(w http.ResponseWriter, r *http.Request) {
 			cancel()
 		}
 		s.record(s.adminEntry(r, who, email, "mfa-reset"))
+		s.mfaNotice(email, "Autentiseringsappen har nollställts av en administratör. Nästa gång loggar du in med en kod via e-post och registrerar appen igen")
 	}
 	type item struct {
 		Email  string `json:"email"`
@@ -1541,6 +1560,73 @@ func (s *server) isAdminEmailLocked(email string) bool {
 	return hasStr(s.cfg.adminEmails, email)
 }
 
+// ---------------------------------------------------------------------------
+// Skydd runt engångskoderna: larm via e-post och spärr efter upprepade fel.
+// ---------------------------------------------------------------------------
+
+const (
+	totpAlertAfter = 5  // larm efter så många fel inom en timme
+	totpLockAfter  = 10 // spärr efter så många fel inom en timme
+)
+
+// mailAsync skickar e-post i bakgrunden, så att svarstiden är densamma oavsett om något skickas.
+func (s *server) mailAsync(to, subject, text string, onErr func()) {
+	if s.mail == nil {
+		return
+	}
+	run := func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if err := s.mail.send(ctx, to, subject, text); err != nil {
+			log.Printf("kunde inte skicka e-post: %v", err)
+			if onErr != nil {
+				onErr()
+			}
+		}
+	}
+	if s.mailSync {
+		run()
+		return
+	}
+	go run()
+}
+
+func (s *server) totpFailKey(email string) string { return "totpfail:" + s.mac("email:" + email)[:16] }
+
+func (s *server) totpLocked(email string) bool {
+	k := s.totpFailKey(email)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rl[k] = recent(s.rl[k], time.Hour)
+	return len(s.rl[k]) >= totpLockAfter
+}
+
+// totpFailed räknar ett felaktigt försök med kod från appen. Det loggas i adminloggen när
+// larmgränsen och spärrgränsen nås, och kontots ägare får ett mejl.
+func (s *server) totpFailed(r *http.Request, role, email string) {
+	if !s.roleAllowed(role, email) {
+		return
+	}
+	k := s.totpFailKey(email)
+	s.mu.Lock()
+	s.rl[k] = append(recent(s.rl[k], time.Hour), time.Now())
+	n := len(s.rl[k])
+	s.mu.Unlock()
+	switch n {
+	case totpAlertAfter:
+		s.record(s.roleEntry(r, role, email, "", "mfa-failures"))
+		s.mailAsync(email, "Misslyckade inloggningsförsök på CBOM-analys", fmt.Sprintf("Någon har angett fel kod från autentiseringsappen %d gånger den senaste timmen för ditt konto på CBOM-analys.\n\nVar det du kan du bortse från det här meddelandet. Var det inte du: kontrollera att ingen annan har tillgång till din telefon, och kontakta en administratör.\n", n), nil)
+	case totpLockAfter:
+		s.record(s.roleEntry(r, role, email, "", "mfa-locked"))
+		s.mailAsync(email, "Inloggningen är tillfälligt spärrad på CBOM-analys", "Inloggning med kod från autentiseringsappen är spärrad i en timme för ditt konto på CBOM-analys, efter för många felaktiga försök.\n\nVar det inte du som försökte logga in: kontakta en administratör.\n", nil)
+	}
+}
+
+// mfaNotice meddelar kontots ägare när appen registreras, byts eller nollställs.
+func (s *server) mfaNotice(email, what string) {
+	s.mailAsync(email, "Autentiseringsappen har ändrats för ditt konto på CBOM-analys", fmt.Sprintf("%s för ditt konto på CBOM-analys (%s UTC).\n\nVar det inte du: kontakta en administratör omedelbart.\n", what, time.Now().UTC().Format("2006-01-02 15:04")), nil)
+}
+
 func (s *server) handleAdminConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, obj{"email_login": len(s.cfg.adminEmails) > 0, "token_login": s.cfg.adminToken != "", "totp": s.cfg.adminMFA, "mfa": s.cfg.adminMFA})
 }
@@ -1564,13 +1650,14 @@ func (s *server) loginStart(w http.ResponseWriter, r *http.Request, role string)
 		writeErr(w, http.StatusForbidden, "origin", "Otillåtet ursprung.")
 		return
 	}
-	if !s.allowN(role+"start:"+s.hashIP(s.clientIP(r)), 6, time.Hour) {
+	if !s.allowN(role+"start:"+s.hashIP(s.clientIP(r)), 10, time.Hour) {
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "För många försök. Försök igen senare.")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 512)
 	var body struct {
-		Email string `json:"email"`
+		Email  string `json:"email"`
+		Method string `json:"method"` // "app" (kod från autentiseringsappen) eller "email" (kod via e-post)
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
@@ -1579,29 +1666,39 @@ func (s *server) loginStart(w http.ResponseWriter, r *http.Request, role string)
 	email := strings.ToLower(strings.TrimSpace(body.Email))
 	id := newID()
 	_, hasApp := s.totpKey(email)
-	if s.roleAllowed(role, email) && s.cfg.adminMFA && hasApp && s.allowN(role+"app:"+s.mac("email:" + email)[:16], 4, time.Hour) {
-		// Appen är registrerad: koden från appen räcker och inget mejl skickas. Svaret är detsamma
-		// som när ett mejl skickas, så det går inte att se vilka adresser som har konto eller app.
-		// Högst 4 försök per timme och adress, med 5 gissningar vardera.
-		s.mu.Lock()
-		s.pend[id] = &pending{email: email, admin: role == roleAdmin, role: role, totpOnly: true, exp: time.Now().Add(10 * time.Minute)}
-		s.mu.Unlock()
-	} else if s.roleAllowed(role, email) && !(s.cfg.adminMFA && hasApp) && s.allowN(role+"mail:"+s.mac("email:" + email)[:16], 4, time.Hour) {
-		code := newCode()
-		ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
-		defer cancel()
-		title := "CBOM-analys admin"
-		if role == roleCustomer {
-			title = "ditt konto på CBOM-analys"
-		}
-		text := fmt.Sprintf("Din inloggningskod för %s är: %s\n\nKoden gäller i 10 minuter. Har du inte försökt logga in kan du bortse från det här meddelandet.\n", title, code)
-		if err := s.mail.send(ctx, email, "Inloggningskod för "+title, text); err != nil {
-			log.Printf("kunde inte skicka admin-kod: %v", err)
-		} else {
+	allowed := s.roleAllowed(role, email)
+	title := "CBOM-analys admin"
+	if role == roleCustomer {
+		title = "ditt konto på CBOM-analys"
+	}
+	// Svaret är alltid detsamma, så det går inte att se vilka adresser som har konto eller app.
+	switch {
+	case s.cfg.adminMFA && body.Method == "app":
+		// Kod från appen: inget mejl. Utan registrerad app (eller konto) blir alla koder fel.
+		if allowed && hasApp && s.allowN(role+"app:"+s.mac("email:" + email)[:16], 4, time.Hour) {
+			// Högst 4 försök per timme och adress, med 5 gissningar vardera.
 			s.mu.Lock()
-			s.pend[id] = &pending{email: email, admin: role == roleAdmin, role: role, codeMAC: s.mac("code:" + id + ":" + code), exp: time.Now().Add(10 * time.Minute)}
+			s.pend[id] = &pending{email: email, admin: role == roleAdmin, role: role, totpOnly: true, exp: time.Now().Add(10 * time.Minute)}
 			s.mu.Unlock()
 		}
+	case allowed && s.cfg.adminMFA && hasApp:
+		// E-postkod begärd fast appen är registrerad: ingen kod, men ett besked om att använda appen.
+		if s.allowN(role+"mail:"+s.mac("email:" + email)[:16], 4, time.Hour) {
+			text := fmt.Sprintf("Någon har begärt en inloggningskod via e-post för %s.\n\nDu har redan registrerat en autentiseringsapp. Logga in med koden som Google Authenticator eller Microsoft Authenticator visar; ingen kod skickas via e-post.\n\nHar du tappat telefonen? Be en administratör nollställa din app, så kan du registrera en ny.\n\nHar du inte försökt logga in kan du bortse från det här meddelandet.\n", title)
+			s.mailAsync(email, "Använd koden från autentiseringsappen", text, nil)
+		}
+	case allowed && s.allowN(role+"mail:"+s.mac("email:" + email)[:16], 4, time.Hour):
+		code := newCode()
+		text := fmt.Sprintf("Din inloggningskod för %s är: %s\n\nKoden gäller i 10 minuter. Har du inte försökt logga in kan du bortse från det här meddelandet.\n", title, code)
+		s.mu.Lock()
+		s.pend[id] = &pending{email: email, admin: role == roleAdmin, role: role, codeMAC: s.mac("code:" + id + ":" + code), exp: time.Now().Add(10 * time.Minute)}
+		s.mu.Unlock()
+		// Om utskicket misslyckas tas inloggningsförsöket bort igen.
+		s.mailAsync(email, "Inloggningskod för "+title, text, func() {
+			s.mu.Lock()
+			delete(s.pend, id)
+			s.mu.Unlock()
+		})
 	}
 	writeJSON(w, http.StatusOK, obj{"id": id})
 }
@@ -1659,8 +1756,12 @@ func (s *server) loginConfirm(w http.ResponseWriter, r *http.Request, role strin
 	email := p.email
 	s.mu.Unlock()
 	if totpOnly {
-		// Koden från appen. Samma felmeddelande som för e-postkoden.
-		good = s.checkTOTP(email, body.Code, time.Now())
+		// Koden från appen. Samma felmeddelande som för e-postkoden. Efter för många fel
+		// spärras appinloggningen för kontot en stund, och kontots ägare får ett larm.
+		good = !s.totpLocked(email) && s.checkTOTP(email, body.Code, time.Now())
+		if !good {
+			s.totpFailed(r, role, email)
+		}
 	}
 	if !good || !s.roleAllowed(role, email) {
 		writeErr(w, http.StatusBadRequest, "wrong_code", "Fel kod, eller så har koden gått ut.")
@@ -3281,7 +3382,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, obj{"mode": cfg.mode, "email_policy": cfg.emailPolicy, "accounts": s.mail != nil})
+		writeJSON(w, http.StatusOK, obj{"mode": cfg.mode, "email_policy": cfg.emailPolicy, "accounts": s.mail != nil, "mfa": cfg.adminMFA})
 	})
 	mux.HandleFunc("/api/scan", s.handleScan)
 	if cfg.mode == "email" {
