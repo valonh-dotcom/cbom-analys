@@ -2,3 +2,4 @@ User-agent: *
 Disallow: /admin.html
 Disallow: /admin/
 Disallow: /api/
+Disallow: /konto.html

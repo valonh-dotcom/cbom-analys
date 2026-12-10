@@ -111,7 +111,7 @@ Admin-sidan har fliken **Dataskydd** där du hittar och raderar uppgifter om en 
 2. Sidan visar en QR-kod. Öppna Google Authenticator eller Microsoft Authenticator, tryck på **+** och skanna koden. Går det inte att skanna finns nyckeln under **Ange nyckeln manuellt**.
 3. Skriv in koden som appen visar och klicka på **Aktivera**.
 
-**Därefter** loggar man in med koden från e-posten och sedan koden från appen. Den som kommer åt din e-post kan alltså inte logga in.
+**Därefter** anger man e-postadressen och sedan bara koden från appen. Inget mejl skickas. Sidan visar samma besked oavsett om adressen har ett konto eller en app, så det går inte att ta reda på vilka adresser som finns.
 
 **Upstash krävs i praktiken.** Registreringarna sparas krypterade i Upstash. Utan Upstash glöms de vid varje omstart, och då registrerar alla appen på nytt med bara e-postkod. Byt inte `VERIFY_SECRET`, eftersom nycklarna då inte kan dekrypteras och alla måste registrera om.
 
@@ -124,3 +124,17 @@ Admin-sidan har fliken **Dataskydd** där du hittar och raderar uppgifter om en 
 - Autentiseringsappar skyddar inte mot nätfiske. Passkeys (WebAuthn) gör det och är ett bra framtida steg.
 
 **Fasta nycklar (valfritt):** vill du hellre skapa nycklarna själv kan du använda `ADMIN_TOTP` och `tools/New-TotpSecret.ps1`. Fasta nycklar går före registrerade och kan bara ändras i Render.
+
+## 15. Kundkonton (obegränsade skanningar för betalande kunder)
+
+1. Logga in i admin och öppna fliken **Kunder**. Fyll i kundens e-postadress, namn eller företag och en valfri anteckning (till exempel avtals- eller fakturanummer), och klicka på **Lägg till kund**.
+2. Be kunden gå till `/konto.html` (länken **Logga in med kundkonto** finns på startsidan). Inloggningen fungerar som för administratörer: första gången med en kod från e-posten och registrering av autentiseringsappen med QR-kod (när `ADMIN_MFA=required`), därefter med bara koden från appen. Kundsessionen gäller i 8 timmar.
+3. Inloggad kund skannar utan e-postverifiering, hastighetsgränser och väntetid. Villkoren, spärrlistan och domänregeln gäller fortfarande: med `EMAIL_POLICY=domain` får kunden bara skanna domäner som hör till e-postadressen eller som du har kopplat under **Godkända kopplingar**.
+4. Under **Kunder** kan du avaktivera och aktivera ett konto (en avaktiverad kund kan varken logga in eller skanna, även med en pågående session), nollställa kundens app och radera kontot. Radering tar också bort kundens app.
+5. Allt loggas i adminloggen: tillägg, aktivering, avaktivering, radering, nollställning samt kundernas inloggningar och registreringar (märkta **kund**). Kundernas skanningar finns i historiken med kundens namn och "(kund)".
+
+Kundkontona sparas i Upstash (`cbom:customers`). Utan Upstash försvinner de vid omstart.
+
+## 16. Språk i admin
+
+Admin finns på svenska och engelska. Välj språk uppe till höger. Valet delas med startsidan under besöket.

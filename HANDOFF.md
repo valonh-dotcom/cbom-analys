@@ -13,6 +13,9 @@
 - Render: `ENABLE_WHOAMI=false`, `VERIFY_SECRET` satt och oförändrad, `ADMIN_EMAILS`, Brevo-nyckel och avsändare, Upstash i EU-region, `ADMIN_MFA=required` (tvåstegsverifiering för admin, kräver Upstash), valfritt `UNLIMITED_EMAILS` och `EMAIL_POLICY=all`.
 - Se `LAUNCH.md` (checklista) och `GDPR.md` (biträdesavtal, lagringstider, jurist).
 
+## Kundkonton
+- Fliken Kunder i admin, inloggning på `/konto.html`, 8 timmars session, obegränsade skanningar. Sparas i Upstash (`cbom:customers`).
+
 ## Kända begränsningar
 - Go:s TLS-bibliotek kan inte erbjuda DHE-suiter eller statiskt DH/ECDH, så serverns skanning upptäcker inte DHE (RFC 10015). Fyndet visas bara för CBOM-filer från andra skannrar.
 - Hastighetsgränser och väntande koder ligger i minnet och nollställs vid omstart (godtagbart för en instans).
