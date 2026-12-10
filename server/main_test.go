@@ -552,10 +552,10 @@ func TestAppOnlyLogin(t *testing.T) {
 	if sent != 1 {
 		t.Fatal("utan app ska en e-postkod skickas")
 	}
-	// E-postkod med registrerad app: bara ett besked om att använda appen, ingen inloggning.
+	// E-postkod med registrerad app: en reservkod skickas, och den leder bara till registrering av ny app.
 	id = startM("admin@x.se", "email")
-	if sent != 2 || s.pend[id] != nil {
-		t.Fatal("med registrerad app ska e-postvägen bara skicka ett besked")
+	if sent != 2 || s.pend[id] == nil {
+		t.Fatal("med registrerad app ska en reservkod skickas")
 	}
 	// Okänd adress: samma svar, inget mejl.
 	if startM("okand@x.se", "email") == "" || start("okand@x.se") == "" || sent != 2 {
@@ -802,4 +802,90 @@ func TestOTPHardening(t *testing.T) {
 	if sent != 0 {
 		t.Fatal("okända adresser ska inte få larm")
 	}
+}
+
+func TestEmailRecoveryNewPhone(t *testing.T) {
+	s := newTestServer()
+	old := []byte("12345678901234567890")
+	var to []string
+	s.mail = recMailer{&to}
+	s.mailSync = true
+	s.cfg.retentionDays = 30
+	s.cfg.adminEmails = []string{"admin@x.se", "kollega@x.se"}
+	s.cfg.adminMFA = true
+	s.mfaKeys = map[string][]byte{"admin@x.se": old}
+	s.pend["r"] = &pending{email: "admin@x.se", admin: true, role: roleAdmin, codeMAC: s.mac("code:r:123456"), exp: time.Now().Add(time.Minute)}
+	c, j := adminPost(s, s.handleAdminLoginConfirm, "/admin/api/login/confirm", "", map[string]string{"id": "r", "code": "123456"})
+	if c != http.StatusOK || j["enroll"] != true || j["replace"] != true {
+		t.Fatalf("reservkod ska leda till registrering av ny telefon: %d %v", c, j)
+	}
+	tok := j["token"].(string)
+	r := httptest.NewRequest("GET", "/admin/api/history", nil)
+	r.Header.Set("Authorization", "Bearer "+tok)
+	if _, ok := s.adminOK(httptest.NewRecorder(), r); ok {
+		t.Fatal("reservkoden ska inte ge tillgång till admin förrän ny app är aktiverad")
+	}
+	_, j = adminPost(s, s.handleMFASetup, "/admin/api/mfa/setup", tok, map[string]string{})
+	nk, _ := decodeTOTPKey(j["secret"].(string))
+	to = nil
+	c, j = adminPost(s, s.handleMFAActivate, "/admin/api/mfa/activate", tok, map[string]string{"totp": fmt.Sprintf("%06d", totpValue(nk, uint64(time.Now().Unix()/totpStep)))})
+	if c != http.StatusOK || j["token"] == nil {
+		t.Fatalf("aktivering av ny telefon: %d %v", c, j)
+	}
+	if k, _ := s.totpKey("admin@x.se"); string(k) == string(old) {
+		t.Fatal("den gamla appen ska sluta fungera")
+	}
+	if strings.Join(to, ",") != "admin@x.se,kollega@x.se" {
+		t.Fatalf("ägaren och övriga administratörer ska larmas: %v", to)
+	}
+	if s.hist[len(s.hist)-1].Result != "mfa-recover" {
+		t.Fatalf("adminloggen: %v", s.hist[len(s.hist)-1].Result)
+	}
+}
+
+func TestCustomerEmailRecovery(t *testing.T) {
+	s := newTestServer()
+	var to []string
+	s.mail = recMailer{&to}
+	s.mailSync = true
+	s.cfg.retentionDays = 30
+	s.cfg.adminEmails = []string{"admin@x.se"}
+	s.cfg.adminMFA = true
+	s.cfg.emailPolicy = "any"
+	s.cfg.mode = "email"
+	adminTok := s.signSession(session{Host: "admin", Email: "admin@x.se", Exp: time.Now().Add(time.Hour).Unix()})
+	if c, _ := adminPost(s, s.handleAdminCustomers, "/admin/api/customers", adminTok, map[string]string{"email": "kund@kund.se", "name": "Kund AB"}); c != http.StatusOK {
+		t.Fatalf("lägg till kund: %d", c)
+	}
+	old := []byte("12345678901234567890")
+	s.mfaKeys = map[string][]byte{"kund@kund.se": old}
+	s.pend["k"] = &pending{email: "kund@kund.se", role: roleCustomer, codeMAC: s.mac("code:k:123456"), exp: time.Now().Add(time.Minute)}
+	c, j := adminPost(s, s.handleAccountLoginConfirm, "/api/account/login/confirm", "", map[string]string{"id": "k", "code": "123456"})
+	if c != http.StatusOK || j["enroll"] != true || j["replace"] != true {
+		t.Fatalf("kundens reservkod ska leda till ny telefon: %d %v", c, j)
+	}
+	tok := j["token"].(string)
+	_, j = adminPost(s, s.handleMFASetup, "/api/account/mfa/setup", tok, map[string]string{})
+	nk, _ := decodeTOTPKey(j["secret"].(string))
+	to = nil
+	c, j = adminPost(s, s.handleMFAActivate, "/api/account/mfa/activate", tok, map[string]string{"totp": fmt.Sprintf("%06d", totpValue(nk, uint64(time.Now().Unix()/totpStep)))})
+	if c != http.StatusOK || j["token"] == nil {
+		t.Fatalf("aktivering: %d %v", c, j)
+	}
+	if k, _ := s.totpKey("kund@kund.se"); string(k) == string(old) {
+		t.Fatal("kundens gamla app ska sluta fungera")
+	}
+	if strings.Join(to, ",") != "kund@kund.se" {
+		t.Fatalf("bara kunden ska få mejl: %v", to)
+	}
+	if s.hist[len(s.hist)-1].Result != "mfa-recover" {
+		t.Fatalf("adminloggen: %v", s.hist[len(s.hist)-1].Result)
+	}
+}
+
+type recMailer struct{ to *[]string }
+
+func (m recMailer) send(ctx context.Context, to, subject, text string) error {
+	*m.to = append(*m.to, to)
+	return nil
 }

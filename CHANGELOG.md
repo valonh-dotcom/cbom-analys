@@ -2,7 +2,8 @@
 
 ## 0.2.0
 
-- Tydligare inloggning: sidan frågar efter koden från autentiseringsappen, med en knapp för e-postkod första gången. Begärs e-postkod fast appen är registrerad skickas ett mejl om att använda appen. Gäller admin och kunder.
+- Reservkod via e-post vid ny eller tappad telefon: välj e-postkod vid inloggningen och registrera den nya telefonen direkt. Den gamla appen slutar fungera, personen får ett mejl, och vid byte för en administratör får även övriga administratörer ett mejl. Gäller admin och kunder och loggas i adminloggen.
+- Tydligare inloggning: sidan frågar efter koden från autentiseringsappen, med en knapp för e-postkod första gången. Gäller admin och kunder.
 - Skärpt OTP-säkerhet: larm via e-post när appen registreras eller nollställs och efter 5 fel, spärr i en timme efter 10 fel, byte av telefon kräver nuvarande kod, och mejl skickas i bakgrunden så att svarstiden inte avslöjar konton.
 - Kundkonton för betalande kunder: läggs till, avaktiveras och raderas i admin (fliken Kunder), loggar in på `/konto.html` med samma metod som administratörer och får obegränsade skanningar. Allt loggas i adminloggen. Villkor och integritetspolicy har avsnitt om kundkonton.
 - Den som har registrerat autentiseringsappen loggar in med bara koden från appen, utan e-postkod. Sidan svarar likadant oavsett om adressen har konto eller app.

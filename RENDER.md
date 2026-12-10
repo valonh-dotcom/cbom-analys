@@ -111,7 +111,7 @@ Admin-sidan har fliken **Dataskydd** där du hittar och raderar uppgifter om en 
 2. Sidan visar en QR-kod. Öppna Google Authenticator eller Microsoft Authenticator, tryck på **+** och skanna koden. Går det inte att skanna finns nyckeln under **Ange nyckeln manuellt**.
 3. Skriv in koden som appen visar och klicka på **Aktivera**.
 
-**Därefter** anger man e-postadressen och sedan koden från appen. Sidan frågar efter koden från appen som standard. Första gången klickar man på **Första gången … Få en kod via e-post i stället**. Begär någon en e-postkod fast appen redan är registrerad skickas ingen kod, bara ett mejl om att använda appen. Sidan visar samma besked oavsett om adressen har konto eller app.
+**Därefter** anger man e-postadressen och sedan koden från appen. Sidan frågar efter koden från appen som standard. Första gången klickar man på **Första gången … Få en kod via e-post i stället**. Begär någon en e-postkod fast appen redan är registrerad skickas en reservkod, som bara leder till att registrera en ny telefon (se nedan). Sidan visar samma besked oavsett om adressen har konto eller app.
 
 **Skydd runt koderna**
 - **Larm:** kontots ägare får ett mejl när en app registreras eller nollställs, och efter 5 felaktiga appkoder inom en timme.
@@ -122,7 +122,11 @@ Admin-sidan har fliken **Dataskydd** där du hittar och raderar uppgifter om en 
 
 **Upstash krävs i praktiken.** Registreringarna sparas krypterade i Upstash. Utan Upstash glöms de vid varje omstart, och då registrerar alla appen på nytt med bara e-postkod. Byt inte `VERIFY_SECRET`, eftersom nycklarna då inte kan dekrypteras och alla måste registrera om.
 
-**Tappad telefon:** en annan administratör nollställer personen under fliken **Tvåstegsverifiering**, och personen registrerar en ny app vid nästa inloggning. Är du ensam administratör: sätt `ADMIN_MFA=off`, logga in, nollställ dig själv och sätt tillbaka `ADMIN_MFA=required`. **Ny telefon** (när du har den gamla): fliken **Tvåstegsverifiering**, **Byt telefon**.
+**Ny eller tappad telefon (reservkod via e-post):** välj **Få en kod via e-post i stället** vid inloggningen. Du får ett mejl med en reservkod, och med den registrerar du den nya telefonen. Den gamla appen slutar fungera när den nya aktiveras. Du får ett mejl om bytet, och vid byte för en administratör får även alla övriga administratörer ett mejl. Bytet syns i adminloggen som *Inloggning med reservkod* och *Ny telefon via reservkod*. Samma sak gäller kunder på `/konto.html` (kunden får mejlet, och bytet syns i adminloggen).
+
+Har du kvar den gamla telefonen går det också att byta under fliken **Tvåstegsverifiering**, **Byt telefon** (kräver koden från den nuvarande appen). Nycklar som ligger i `ADMIN_TOTP` kan inte bytas med reservkod. Byt dem i Render.
+
+**Vad reservkoden betyder för säkerheten:** den som tar sig in i en administratörs e-post kan registrera en egen telefon. Därför går mejl till alla administratörer vid varje sådant byte. Skydda e-postkontona med egen tvåstegsverifiering. Kommer du åt varken telefonen eller e-posten: en annan administratör nollställer dig under fliken **Tvåstegsverifiering**. Är du ensam administratör: sätt `ADMIN_MFA=off`, logga in, nollställ dig själv och sätt tillbaka `ADMIN_MFA=required`. Har en administratör eller kund lämnat, eller misstänker du intrång: nollställ appen och ta bort adressen.
 
 **Säkert nu och framåt**
 - Nycklarna är 160 bitar och skapas av servern med kryptografisk slump. De visas bara en gång, i din webbläsare, och lagras krypterade. Kvantdatorer halverar i värsta fall nyckelns styrka, så skyddet blir fortfarande cirka 80 bitar, och varje kod gäller 30 sekunder och kan bara användas en gång.

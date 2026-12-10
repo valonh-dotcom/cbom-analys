@@ -1089,34 +1089,37 @@ func (s *server) mfaStorage() string {
 
 // mfaAuth godtar en registreringssession (direkt efter e-postinloggning) eller en inloggad session,
 // för administratörer och kunder.
-func (s *server) mfaAuth(w http.ResponseWriter, r *http.Request) (email, role string, full bool, ok bool) {
+// kind är "enroll" (första registreringen), "recover" (ny telefon efter inloggning med reservkod) eller "full".
+func (s *server) mfaAuth(w http.ResponseWriter, r *http.Request) (email, role, kind string, ok bool) {
 	if r.Method != http.MethodPost {
 		writeErr(w, http.StatusMethodNotAllowed, "method", "Använd POST.")
-		return "", "", false, false
+		return "", "", "", false
 	}
 	if !sameOrigin(r) {
 		writeErr(w, http.StatusForbidden, "origin", "Otillåtet ursprung.")
-		return "", "", false, false
+		return "", "", "", false
 	}
 	if !s.cfg.adminMFA {
 		writeErr(w, http.StatusBadRequest, "mfa_off", "Tvåstegsverifiering är inte påslagen (ADMIN_MFA).")
-		return "", "", false, false
+		return "", "", "", false
 	}
 	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	for _, role := range []string{roleAdmin, roleCustomer} {
-		if ss, valid := s.checkSession(got, role+"-enroll"); valid && s.roleAllowed(role, ss.Email) {
-			return ss.Email, role, false, true
+		for _, kind := range []string{"enroll", "recover"} {
+			if ss, valid := s.checkSession(got, role+"-"+kind); valid && s.roleAllowed(role, ss.Email) {
+				return ss.Email, role, kind, true
+			}
 		}
 		if ss, valid := s.checkSession(got, role); valid && s.roleAllowed(role, ss.Email) {
-			return ss.Email, role, true, true
+			return ss.Email, role, "full", true
 		}
 	}
 	writeErr(w, http.StatusUnauthorized, "unauthorized", "Inte inloggad, eller sessionen har gått ut.")
-	return "", "", false, false
+	return "", "", "", false
 }
 
 func (s *server) handleMFASetup(w http.ResponseWriter, r *http.Request) {
-	email, role, full, ok := s.mfaAuth(w, r)
+	email, role, kind, ok := s.mfaAuth(w, r)
 	if !ok {
 		return
 	}
@@ -1124,8 +1127,8 @@ func (s *server) handleMFASetup(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "mfa_env", "Din nyckel kommer från ADMIN_TOTP i Render. Ändra den där.")
 		return
 	}
-	if _, has := s.totpKey(email); has {
-		if !full {
+	if _, has := s.totpKey(email); has && kind != "recover" {
+		if kind != "full" {
 			writeErr(w, http.StatusForbidden, "mfa_exists", "Appen är redan registrerad. Logga in med koden från appen.")
 			return
 		}
@@ -1167,7 +1170,7 @@ func (s *server) handleMFASetup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleMFAActivate(w http.ResponseWriter, r *http.Request) {
-	email, role, _, ok := s.mfaAuth(w, r)
+	email, role, kind, ok := s.mfaAuth(w, r)
 	if !ok {
 		return
 	}
@@ -1213,11 +1216,26 @@ func (s *server) handleMFAActivate(w http.ResponseWriter, r *http.Request) {
 	if s.mfaKeys == nil {
 		s.mfaKeys = map[string][]byte{}
 	}
+	_, replaced := s.mfaKeys[email]
 	s.mfaKeys[email] = key
 	delete(s.mfaPend, email)
 	s.mu.Unlock()
-	s.record(s.roleEntry(r, role, email, "", "mfa-enroll"))
-	s.mfaNotice(email, "En autentiseringsapp har registrerats")
+	switch {
+	case kind == "recover":
+		// Ny telefon via reservkod på e-post: e-posten har räckt för att byta app, så både
+		// kontots ägare och övriga administratörer får veta det.
+		s.record(s.roleEntry(r, role, email, "", "mfa-recover"))
+		s.mfaNotice(email, "En ny autentiseringsapp har registrerats med en reservkod via e-post, och den tidigare appen fungerar inte längre")
+		if role == roleAdmin {
+			s.notifyAdmins(email, "Administratör har bytt autentiseringsapp med reservkod", fmt.Sprintf("Administratören %s har loggat in med en reservkod via e-post och registrerat en ny autentiseringsapp på CBOM-analys (%s UTC).\n\nOm det inte stämmer: nollställ personens app under Tvåstegsverifiering i admin och ta bort personen ur ADMIN_EMAILS tills ni har pratat.\n", email, time.Now().UTC().Format("2006-01-02 15:04")))
+		}
+	case replaced:
+		s.record(s.roleEntry(r, role, email, "", "mfa-replace"))
+		s.mfaNotice(email, "En ny autentiseringsapp har registrerats, och den tidigare appen fungerar inte längre")
+	default:
+		s.record(s.roleEntry(r, role, email, "", "mfa-enroll"))
+		s.mfaNotice(email, "En autentiseringsapp har registrerats")
+	}
 	writeJSON(w, http.StatusOK, s.fullSession(role, email))
 }
 
@@ -1622,6 +1640,15 @@ func (s *server) totpFailed(r *http.Request, role, email string) {
 	}
 }
 
+// notifyAdmins mejlar alla administratörer utom den som anges.
+func (s *server) notifyAdmins(except, subject, text string) {
+	for _, a := range s.cfg.adminEmails {
+		if a != except {
+			s.mailAsync(a, subject, text, nil)
+		}
+	}
+}
+
 // mfaNotice meddelar kontots ägare när appen registreras, byts eller nollställs.
 func (s *server) mfaNotice(email, what string) {
 	s.mailAsync(email, "Autentiseringsappen har ändrats för ditt konto på CBOM-analys", fmt.Sprintf("%s för ditt konto på CBOM-analys (%s UTC).\n\nVar det inte du: kontakta en administratör omedelbart.\n", what, time.Now().UTC().Format("2006-01-02 15:04")), nil)
@@ -1682,10 +1709,19 @@ func (s *server) loginStart(w http.ResponseWriter, r *http.Request, role string)
 			s.mu.Unlock()
 		}
 	case allowed && s.cfg.adminMFA && hasApp:
-		// E-postkod begärd fast appen är registrerad: ingen kod, men ett besked om att använda appen.
+		// Reservkod via e-post, till exempel vid ny eller tappad telefon. Inloggning med den leder
+		// direkt till registrering av en ny app; den gamla slutar fungera när den nya aktiveras.
 		if s.allowN(role+"mail:"+s.mac("email:" + email)[:16], 4, time.Hour) {
-			text := fmt.Sprintf("Någon har begärt en inloggningskod via e-post för %s.\n\nDu har redan registrerat en autentiseringsapp. Logga in med koden som Google Authenticator eller Microsoft Authenticator visar; ingen kod skickas via e-post.\n\nHar du tappat telefonen? Be en administratör nollställa din app, så kan du registrera en ny.\n\nHar du inte försökt logga in kan du bortse från det här meddelandet.\n", title)
-			s.mailAsync(email, "Använd koden från autentiseringsappen", text, nil)
+			code := newCode()
+			text := fmt.Sprintf("Din reservkod för %s är: %s\n\nKoden gäller i 10 minuter. När du loggar in med den får du registrera en ny autentiseringsapp, och den app du har i dag slutar då att fungera.\n\nHar du inte bett om koden: logga inte in med den, och kontakta en administratör.\n", title, code)
+			s.mu.Lock()
+			s.pend[id] = &pending{email: email, admin: role == roleAdmin, role: role, codeMAC: s.mac("code:" + id + ":" + code), exp: time.Now().Add(10 * time.Minute)}
+			s.mu.Unlock()
+			s.mailAsync(email, "Reservkod för "+title, text, func() {
+				s.mu.Lock()
+				delete(s.pend, id)
+				s.mu.Unlock()
+			})
 		}
 	case allowed && s.allowN(role+"mail:"+s.mac("email:" + email)[:16], 4, time.Hour):
 		code := newCode()
@@ -1768,16 +1804,24 @@ func (s *server) loginConfirm(w http.ResponseWriter, r *http.Request, role strin
 		return
 	}
 	if s.cfg.adminMFA && !totpOnly {
-		if _, has := s.totpKey(email); !has {
-			// Första inloggningen: kontot får registrera appen, men inget annat.
-			s.mu.Lock()
-			delete(s.pend, body.ID)
-			s.mu.Unlock()
-			s.record(s.roleEntry(r, role, email, "", "login-enroll"))
-			tok := s.signSession(session{Host: role + "-enroll", Email: email, Exp: time.Now().Add(10 * time.Minute).Unix()})
-			writeJSON(w, http.StatusOK, obj{"enroll": true, "token": tok, "email": email})
-			return
+		// Inloggning med e-postkod ger bara rätt att registrera en app: första gången, eller en
+		// ny telefon om appen redan är registrerad (reservkod). Inget annat.
+		_, has := s.totpKey(email)
+		kind, action := "enroll", "login-enroll"
+		if has {
+			if _, fixed := s.cfg.adminTOTP[email]; fixed {
+				writeErr(w, http.StatusBadRequest, "mfa_env", "Din nyckel kommer från ADMIN_TOTP i Render. Ändra den där.")
+				return
+			}
+			kind, action = "recover", "login-recover"
 		}
+		s.mu.Lock()
+		delete(s.pend, body.ID)
+		s.mu.Unlock()
+		s.record(s.roleEntry(r, role, email, "", action))
+		tok := s.signSession(session{Host: role + "-" + kind, Email: email, Exp: time.Now().Add(10 * time.Minute).Unix()})
+		writeJSON(w, http.StatusOK, obj{"enroll": true, "replace": has, "token": tok, "email": email})
+		return
 	}
 	s.mu.Lock()
 	delete(s.pend, body.ID)
