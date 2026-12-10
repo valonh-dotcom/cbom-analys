@@ -123,9 +123,10 @@ async function call(path,body){
   const h={"Content-Type":"application/json"};if(TOKEN)h["Authorization"]="Bearer "+TOKEN;
   const r=await fetch(path,{method:"POST",headers:h,body:JSON.stringify(body||{})});
   let j={};try{j=await r.json()}catch(e){}
-  if(!r.ok)throw new Error(j.error||("Fel "+r.status));
+  if(!r.ok)throw new Error((LANG==="en"&&ERR_EN[j.code])||j.error||("Fel "+r.status));
   return j;
 }
+const ERR_EN={code_used:"This code has already been used. Each code from the app works only once. Wait until the app shows a new code (at most 30 seconds) and enter it.",wrong_code:"Wrong code, or the code has expired."};
 function resetLogin(){
   for(const id of ["#code","#totp"])$(id).value="";
   $("#code").readOnly=false;$("#totpField").hidden=true;$("#enrollStep").hidden=true;$("#enrollBox").innerHTML="";

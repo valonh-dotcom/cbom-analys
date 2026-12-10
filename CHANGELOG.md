@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- Tydligare besked när samma kod från appen används två gånger, till exempel på dator och mobil samtidigt: *Koden har redan använts, vänta på nästa kod*. Det räknas inte längre som ett felförsök. En ny telefon kan aktiveras direkt efter att den gamla har använts.
 - Admin fungerar i mobilen: flikarna scrollar i sidled, tabellernas rader visas som kort med rubrik per fält, och knappar och fält är lättare att träffa. Datorvyn är oförändrad.
 - Reservkod via e-post vid ny eller tappad telefon: välj e-postkod vid inloggningen och registrera den nya telefonen direkt. Den gamla appen slutar fungera, personen får ett mejl, och vid byte för en administratör får även övriga administratörer ett mejl. Gäller admin och kunder och loggas i adminloggen.
 - Tydligare inloggning: sidan frågar efter koden från autentiseringsappen, med en knapp för e-postkod första gången. Gäller admin och kunder.
