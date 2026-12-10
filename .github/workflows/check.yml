@@ -33,15 +33,16 @@ jobs:
             foreach ($e in $errors) { Write-Host "::error file=$($_.Name),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $bad++ }
           }
           if ($bad) { exit 1 }
-      - name: Nyckel för autentiseringsapp (format)
+      - name: Nycklar för autentiseringsapp (format)
         shell: pwsh
         run: |
-          $out = ./tools/New-TotpSecret.ps1 -Email test@example.org 6>&1 | Out-String
+          $out = ./tools/New-TotpSecret.ps1 -Email test@example.org -NoClipboard 6>&1 | Out-String
           if ($out -notmatch 'ADMIN_TOTP = test@example\.org:([A-Z2-7]{32})\s') { throw "Nyckeln har fel format" }
-          $k1 = $Matches[1]
-          $out2 = ./tools/New-TotpSecret.ps1 -Email test@example.org 6>&1 | Out-String
-          if ($out2 -match ':([A-Z2-7]{32})\s' -and $Matches[1] -eq $k1) { throw "Två körningar gav samma nyckel" }
-          Write-Host "OK: 32 tecken base32, ny nyckel varje gång"
+          $out = powershell -NoProfile -ExecutionPolicy Bypass -File ./tools/New-TotpSecret.ps1 -Email "a@x.se,B@x.se, c@x.se" -NoClipboard | Out-String
+          if ($out -notmatch 'ADMIN_TOTP = a@x\.se:([A-Z2-7]{32}),b@x\.se:([A-Z2-7]{32}),c@x\.se:([A-Z2-7]{32})\s') { throw "Raden för flera administratörer har fel format (Windows PowerShell 5.1)" }
+          if (($Matches[1], $Matches[2], $Matches[3] | Select-Object -Unique).Count -ne 3) { throw "Administratörerna fick samma nyckel" }
+          if ($out -notmatch 'Administrat.r 1 av 3') { Write-Host "::warning::Svenska tecken kan visas fel i Windows PowerShell 5.1" }
+          Write-Host "OK: en ny nyckel per administratör, 32 tecken base32, fungerar i PowerShell 7 och 5.1"
       - name: Testskanning (example.org)
         continue-on-error: true
         shell: pwsh

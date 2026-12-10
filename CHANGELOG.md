@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- `tools/New-TotpSecret.ps1` tar flera adresser på en gång, skriver ut värdena för `ADMIN_EMAILS` och `ADMIN_TOTP` och kopierar `ADMIN_TOTP` till urklipp. Svenska tecken visas rätt i Windows PowerShell 5.1.
 - Tvåstegsverifiering för admin med Google Authenticator eller Microsoft Authenticator (`ADMIN_TOTP`, TOTP enligt RFC 6238, skydd mot återanvända koder). Verktyget `tools/New-TotpSecret.ps1` skapar nyckeln lokalt. `ADMIN_TOKEN` stängs av när appen används.
 - Repot: `.github`, `.gitignore` och `.dockerignore` tillagda (de saknades på GitHub, så kontrollerna i Actions kördes aldrig), dubbel `server/Dockerfile` borttagen, Go-koden formaterad med gofmt, samt `CLAUDE.md` och `HANDOFF.md` för arbete i Claude Code.
 - Ny visuell profil: mörkt sidhuvud med ett punktgitter och basvektorer (ML-KEM bygger på gitter), gitterviolett som profilfärg och som markering för PQC som stöds, större rubrik med underrubrik, skanningskortet i blickfånget samt ikon. Villkor, integritet, Om skannern och admin använder samma färg.
