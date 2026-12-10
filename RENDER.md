@@ -104,28 +104,23 @@ Admin-sidan har fliken **Dataskydd** där du hittar och raderar uppgifter om en 
 
 ## 14. Tvåstegsverifiering för admin (Google eller Microsoft Authenticator)
 
-När `ADMIN_TOTP` är satt loggar administratörer in med **både** koden från e-posten och en kod från appen. Det betyder att någon som kommer åt din e-post ändå inte kan logga in.
+**Slå på:** sätt `ADMIN_MFA=required` i Render, under **Environment**, och spara. Ta bort `ADMIN_TOTP` om du har lagt in den, den behövs inte.
 
-1. **Skapa nycklarna på din egen dator**, en per administratör. De skickas ingenstans:
-   ```powershell
-   cd $HOME\Downloads
-   Invoke-WebRequest https://raw.githubusercontent.com/valonh-dotcom/cbom-analys/main/tools/New-TotpSecret.ps1 -OutFile New-TotpSecret.ps1
-   powershell -ExecutionPolicy Bypass -File .\New-TotpSecret.ps1 -Email "anna@foretag.se,bo@foretag.se"
-   ```
-   Skriptet visar varje persons nyckel (32 tecken) och värdena för `ADMIN_EMAILS` och `ADMIN_TOTP`, och kopierar värdet för `ADMIN_TOTP` till urklipp. Ge varje administratör bara sin egen nyckel, personligen eller via en lösenordshanterare.
-2. **Lägg in nyckeln i appen:** Google Authenticator: **+ → Ange en installationsnyckel**. Microsoft Authenticator: **+ → Annat konto → Ange kod manuellt**. Välj tidsbaserad.
-3. **Lägg in i Render**, under **Environment**, och spara:
-   ```
-   ADMIN_TOTP=admin@techstage.se:NYCKELN,kollega@techstage.se:ANNAN_NYCKEL
-   ```
-   Varje adress måste finnas i `ADMIN_EMAILS`. Administratörer utan nyckel kan inte logga in.
-4. **Prova** att logga in i ett privat webbläsarfönster innan du stänger det fönster där du redan är inloggad.
+**Första inloggningen** (varje administratör gör det själv, en gång):
+1. Gå till `/admin.html`, ange e-postadressen och koden från e-posten.
+2. Sidan visar en QR-kod. Öppna Google Authenticator eller Microsoft Authenticator, tryck på **+** och skanna koden. Går det inte att skanna finns nyckeln under **Ange nyckeln manuellt**.
+3. Skriv in koden som appen visar och klicka på **Aktivera**.
+
+**Därefter** loggar man in med koden från e-posten och sedan koden från appen. Den som kommer åt din e-post kan alltså inte logga in.
+
+**Upstash krävs i praktiken.** Registreringarna sparas krypterade i Upstash. Utan Upstash glöms de vid varje omstart, och då registrerar alla appen på nytt med bara e-postkod. Byt inte `VERIFY_SECRET`, eftersom nycklarna då inte kan dekrypteras och alla måste registrera om.
+
+**Tappad telefon:** en annan administratör nollställer personen under fliken **Tvåstegsverifiering**, och personen registrerar en ny app vid nästa inloggning. Är du ensam administratör: sätt `ADMIN_MFA=off`, logga in, nollställ dig själv och sätt tillbaka `ADMIN_MFA=required`. **Ny telefon** (när du har den gamla): fliken **Tvåstegsverifiering**, **Byt telefon**.
 
 **Säkert nu och framåt**
-- **Längd:** 160 bitar (20 byte, 32 tecken i base32), som RFC 4226 rekommenderar. Kortare nycklar avvisas när tjänsten startar.
-- **Kvantdatorer:** koderna bygger på HMAC-SHA1 med en hemlig nyckel. Kvantdatorer halverar i bästa fall nyckelns styrka (Grovers algoritm), så 160 bitar ger fortfarande cirka 80 bitars skydd mot ett sådant angrepp. Varje kod gäller dessutom bara i 30 sekunder och kan inte användas två gånger.
-- **Förvaring:** spara nyckeln i en lösenordshanterare som reserv, och nyckeln finns bara där, i appen och i Render. Klistra aldrig in den i chattar, e-post, ärenden eller QR-kodsidor på nätet. Ta inte skärmbild av den.
-- **Byt nyckel** om den kan ha läckt, om en telefon försvinner eller när en administratör slutar: skapa en ny, uppdatera Render och ta bort det gamla kontot i appen.
-- **Ny telefon:** flytta kontot med appens egen överföring, eller lägg in nyckeln från lösenordshanteraren igen.
-- **Utelåst:** ta bort `ADMIN_TOTP` i Render tillfälligt, logga in med e-postkod och lägg sedan in en ny nyckel.
-- **Nästa nivå:** autentiseringsappar skyddar inte mot nätfiske, där någon lurar dig att skriva koden på en falsk sida. Passkeys (WebAuthn) gör det och är ett bra framtida steg.
+- Nycklarna är 160 bitar och skapas av servern med kryptografisk slump. De visas bara en gång, i din webbläsare, och lagras krypterade. Kvantdatorer halverar i värsta fall nyckelns styrka, så skyddet blir fortfarande cirka 80 bitar, och varje kod gäller 30 sekunder och kan bara användas en gång.
+- Första registreringen bygger på e-posten. Låt därför varje administratör registrera sig direkt efter att `ADMIN_MFA` slagits på, och skydda e-postkontona med egen tvåstegsverifiering.
+- Ta inte skärmbild av QR-koden och visa den inte för någon annan.
+- Autentiseringsappar skyddar inte mot nätfiske. Passkeys (WebAuthn) gör det och är ett bra framtida steg.
+
+**Fasta nycklar (valfritt):** vill du hellre skapa nycklarna själv kan du använda `ADMIN_TOTP` och `tools/New-TotpSecret.ps1`. Fasta nycklar går före registrerade och kan bara ändras i Render.

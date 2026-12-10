@@ -9,6 +9,7 @@
 | Namn, e-postadress | Historiken (Upstash, fil eller minne) | Identifiera vem som begärt en skanning, svara ägare som frågar, förhindra missbruk | `RETENTION_DAYS` (30 dagar), gallras automatiskt |
 | IP-adress | Historiken, i klartext (standard, IPv6 som /64) eller som hash (`LOG_IP=hash`) | Missbruksskydd, spårbarhet och svar på klagomål | Samma som ovan |
 | Skannad domän, tid, resultat | Historiken | Kunna svara ägare av skannade system | Samma som ovan |
+| Nyckel för autentiseringsapp (krypterad) och administratörens e-postadress | Upstash | Tvåstegsverifiering för administratörer | Tills administratören nollställs eller tas bort |
 | Engångskod (hash) och e-postadress | Serverns minne | Verifiera e-post | 15 minuter, försvinner vid omstart |
 | Hastighetsgränser (hashad IP och e-post) | Serverns minne | Förhindra missbruk | Högst en timme, försvinner vid omstart |
 | Skickade e-postmeddelanden | E-postleverantören (Brevo) | Leverera koden | Enligt leverantörens regler [kontrollera] |
