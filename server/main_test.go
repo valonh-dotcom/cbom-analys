@@ -516,13 +516,15 @@ func TestAppOnlyLogin(t *testing.T) {
 	key := []byte("12345678901234567890")
 	sent := 0
 	s.mail = countMailer{&sent}
+	s.mailSync = true
 	s.cfg.adminEmails = []string{"admin@x.se", "ny@x.se"}
 	s.cfg.adminTOTP = map[string][]byte{"admin@x.se": key}
 	s.cfg.adminMFA = true
-	start := func(email string) string {
-		_, j := adminPost(s, s.handleAdminLoginStart, "/admin/api/login/start", "", map[string]string{"email": email})
+	startM := func(email, method string) string {
+		_, j := adminPost(s, s.handleAdminLoginStart, "/admin/api/login/start", "", map[string]string{"email": email, "method": method})
 		return j["id"].(string)
 	}
+	start := func(email string) string { return startM(email, "app") }
 	confirm := func(id, code string) (int, map[string]any) {
 		return adminPost(s, s.handleAdminLoginConfirm, "/admin/api/login/confirm", "", map[string]string{"id": id, "code": code})
 	}
@@ -540,13 +542,23 @@ func TestAppOnlyLogin(t *testing.T) {
 	if c, _ := confirm(start("admin@x.se"), good); c != http.StatusBadRequest {
 		t.Fatalf("återanvänd kod ska avvisas: %d", c)
 	}
-	// Utan registrerad app: e-postkod och registrering.
+	// Kod från appen begärd utan registrerad app: inget mejl, och alla koder blir fel.
 	id = start("ny@x.se")
+	if c, _ := confirm(id, good); sent != 0 || c != http.StatusBadRequest {
+		t.Fatalf("utan app ska appvägen inte fungera och inget mejl skickas: %d", c)
+	}
+	// E-postkod utan registrerad app: en kod skickas.
+	startM("ny@x.se", "email")
 	if sent != 1 {
 		t.Fatal("utan app ska en e-postkod skickas")
 	}
+	// E-postkod med registrerad app: bara ett besked om att använda appen, ingen inloggning.
+	id = startM("admin@x.se", "email")
+	if sent != 2 || s.pend[id] != nil {
+		t.Fatal("med registrerad app ska e-postvägen bara skicka ett besked")
+	}
 	// Okänd adress: samma svar, inget mejl.
-	if start("okand@x.se") == "" || sent != 1 {
+	if startM("okand@x.se", "email") == "" || start("okand@x.se") == "" || sent != 2 {
 		t.Fatal("okänd adress ska få samma svar men inget mejl")
 	}
 	// Fem fel spärrar inloggningsförsöket.
@@ -597,7 +609,8 @@ func TestMFAEnrollment(t *testing.T) {
 	// Nästa inloggning: bara koden från appen, inget mejl.
 	sent := 0
 	s.mail = countMailer{&sent}
-	_, j = adminPost(s, s.handleAdminLoginStart, "/admin/api/login/start", "", map[string]string{"email": "admin@x.se"})
+	s.mailSync = true
+	_, j = adminPost(s, s.handleAdminLoginStart, "/admin/api/login/start", "", map[string]string{"email": "admin@x.se", "method": "app"})
 	if p := s.pend[j["id"].(string)]; p == nil || !p.totpOnly || sent != 0 {
 		t.Fatal("efter registrering ska koden från appen räcka, utan mejl")
 	}
@@ -735,5 +748,58 @@ func TestCustomerScanDomainPolicy(t *testing.T) {
 	s.handleScan(rec, r)
 	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "domain_not_allowed") {
 		t.Fatalf("med EMAIL_POLICY=domain får kunden bara skanna sina domäner: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestOTPHardening(t *testing.T) {
+	s := newTestServer()
+	key := []byte("12345678901234567890")
+	sent := 0
+	s.mail = countMailer{&sent}
+	s.mailSync = true
+	s.cfg.retentionDays = 30
+	s.cfg.adminEmails = []string{"admin@x.se"}
+	s.cfg.adminMFA = true
+	s.mfaKeys = map[string][]byte{"admin@x.se": key}
+	full := s.signSession(session{Host: "admin", Email: "admin@x.se", Exp: time.Now().Add(time.Hour).Unix()})
+	// Byte av telefon kräver koden från den nuvarande appen.
+	if c, j := adminPost(s, s.handleMFASetup, "/admin/api/mfa/setup", full, map[string]string{}); c != http.StatusForbidden || j["code"] != "need_current_totp" {
+		t.Fatalf("byte utan nuvarande kod ska nekas: %d %v", c, j)
+	}
+	cur := fmt.Sprintf("%06d", totpValue(key, uint64(time.Now().Unix()/totpStep)))
+	if c, j := adminPost(s, s.handleMFASetup, "/admin/api/mfa/setup", full, map[string]string{"totp": cur}); c != http.StatusOK || j["secret"] == nil {
+		t.Fatalf("byte med nuvarande kod: %d %v", c, j)
+	}
+	// Fel kod: larm efter 5, spärr efter 10, även för rätt kod.
+	sent = 0
+	r := httptest.NewRequest("POST", "/", nil)
+	for i := 0; i < totpLockAfter; i++ {
+		s.totpFailed(r, roleAdmin, "admin@x.se")
+	}
+	if sent != 2 {
+		t.Fatalf("ett larm och ett spärrmeddelande ska skickas: %d", sent)
+	}
+	if !s.totpLocked("admin@x.se") {
+		t.Fatal("kontot ska vara spärrat")
+	}
+	s.pend["x"] = &pending{email: "admin@x.se", admin: true, role: roleAdmin, totpOnly: true, exp: time.Now().Add(time.Minute)}
+	next := fmt.Sprintf("%06d", totpValue(key, uint64(time.Now().Unix()/totpStep+1)))
+	if c, _ := adminPost(s, s.handleAdminLoginConfirm, "/admin/api/login/confirm", "", map[string]string{"id": "x", "code": next}); c != http.StatusBadRequest {
+		t.Fatalf("ett spärrat konto ska inte kunna logga in med appen: %d", c)
+	}
+	var acts []string
+	for _, e := range s.hist {
+		acts = append(acts, e.Result)
+	}
+	if strings.Join(acts, ",") != "mfa-failures,mfa-locked" {
+		t.Fatalf("adminloggen: %v", acts)
+	}
+	// Okänd adress räknas inte (inga larm till adresser som inte finns).
+	sent = 0
+	for i := 0; i < totpLockAfter; i++ {
+		s.totpFailed(r, roleAdmin, "okand@x.se")
+	}
+	if sent != 0 {
+		t.Fatal("okända adresser ska inte få larm")
 	}
 }

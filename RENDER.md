@@ -111,7 +111,14 @@ Admin-sidan har fliken **Dataskydd** där du hittar och raderar uppgifter om en 
 2. Sidan visar en QR-kod. Öppna Google Authenticator eller Microsoft Authenticator, tryck på **+** och skanna koden. Går det inte att skanna finns nyckeln under **Ange nyckeln manuellt**.
 3. Skriv in koden som appen visar och klicka på **Aktivera**.
 
-**Därefter** anger man e-postadressen och sedan bara koden från appen. Inget mejl skickas. Sidan visar samma besked oavsett om adressen har ett konto eller en app, så det går inte att ta reda på vilka adresser som finns.
+**Därefter** anger man e-postadressen och sedan koden från appen. Sidan frågar efter koden från appen som standard. Första gången klickar man på **Första gången … Få en kod via e-post i stället**. Begär någon en e-postkod fast appen redan är registrerad skickas ingen kod, bara ett mejl om att använda appen. Sidan visar samma besked oavsett om adressen har konto eller app.
+
+**Skydd runt koderna**
+- **Larm:** kontots ägare får ett mejl när en app registreras eller nollställs, och efter 5 felaktiga appkoder inom en timme.
+- **Spärr:** efter 10 felaktiga appkoder inom en timme spärras inloggning med appen i en timme. Båda händelserna syns i adminloggen.
+- **Byte av telefon** kräver koden från den app som används i dag, så att en kapad session inte räcker för att byta till en egen app.
+- **Mejl i bakgrunden:** mejl skickas i bakgrunden, så att svarstiden inte avslöjar vilka adresser som finns.
+- **Gränser i minnet:** spärrar, gränser och listan över använda koder ligger i minnet och nollställs vid omstart. Risken är liten, men känd.
 
 **Upstash krävs i praktiken.** Registreringarna sparas krypterade i Upstash. Utan Upstash glöms de vid varje omstart, och då registrerar alla appen på nytt med bara e-postkod. Byt inte `VERIFY_SECRET`, eftersom nycklarna då inte kan dekrypteras och alla måste registrera om.
 
