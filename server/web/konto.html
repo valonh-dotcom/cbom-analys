@@ -85,10 +85,11 @@ a.btnlink{display:inline-block;padding:8px 12px;border-radius:8px;text-decoratio
       <button class="primary" id="confirmCode" data-en="Sign in">Logga in</button>
       <button id="backBtn" data-en="Back">Tillbaka</button>
     </div>
-    <p class="note" id="methodSwitch" hidden><button type="button" class="linkbtn" id="toEmail" data-en="First time, or haven't registered the app yet? Get a code by email instead">Första gången, eller har du inte registrerat appen än? Få en kod via e-post i stället</button><button type="button" class="linkbtn" id="toApp" hidden data-en="Already registered the app? Use the code from the app instead">Har du redan registrerat appen? Använd koden från appen i stället</button></p>
+    <p class="note" id="methodSwitch" hidden><button type="button" class="linkbtn" id="toEmail" data-en="First time, new phone, or don't have the app at hand? Get a code by email instead">Första gången, ny telefon eller har du inte appen till hands? Få en kod via e-post i stället</button><button type="button" class="linkbtn" id="toApp" hidden data-en="Already registered the app? Use the code from the app instead">Har du redan registrerat appen? Använd koden från appen i stället</button></p>
     <div id="enrollStep" hidden>
       <h2 style="margin-top:8px" data-en="Register the authenticator app">Registrera autentiseringsappen</h2>
       <p class="note" data-en="You do this once. After that you sign in with just the code from the app.">Det här gör du en gång. Därefter loggar du in med bara koden från appen.</p>
+      <p class="note" id="replaceNote" hidden style="color:var(--warn)" data-en="You are registering a new phone. The app you have today stops working when you activate the new one.">Du registrerar en ny telefon. Den app du har i dag slutar fungera när du aktiverar den nya.</p>
       <div class="enroll" id="enrollBox"></div>
     </div>
   </div>
@@ -153,7 +154,7 @@ async function startLogin(m,btn){
     LOGIN_ID=j.id;setMethod(m);$("#code").value="";
     $("#step1").hidden=true;$("#step2").hidden=false;$("#s1").style.fontWeight="400";$("#s2").style.fontWeight="700";$("#code").focus();
     toast(m==="app"?L("Öppna Google Authenticator eller Microsoft Authenticator och ange koden som visas för CBOM-analys.","Open Google Authenticator or Microsoft Authenticator and enter the code shown for CBOM-analys.")
-      :(MFA?L("Om adressen har ett kundkonto och inte har registrerat appen har vi skickat en kod till e-posten. Har du redan registrerat appen får du i stället ett mejl om att använda den. Kolla även skräpposten.","If the address has a customer account and has not registered the app, we have sent a code to the email address. If you have already registered the app, you get an email telling you to use it instead. Check your spam folder too.")
+      :(MFA?L("Om adressen har ett kundkonto har vi skickat en kod till e-posten. Kolla även skräpposten. Har du redan registrerat en app får du med koden registrera en ny telefon.","If the address has a customer account, we have sent a code to the email address. Check your spam folder too. If you have already registered an app, the code lets you register a new phone.")
            :L("Om adressen har ett kundkonto har vi skickat en kod. Kolla även skräpposten.","If the address has a customer account, we have sent a code. Check your spam folder too.")),"");
   }catch(e){toast(e.message,"err")}finally{btn.disabled=false}
 }
@@ -168,7 +169,7 @@ $("#confirmCode").onclick=async()=>{
   busy($("#confirmCode"),true,L("Kontrollerar…","Checking…"));
   try{const j=await call("/api/account/login/confirm",{id:LOGIN_ID,code,totp:askTotp?totp:""});
     if(j.need_totp){$("#code").readOnly=true;$("#totpField").hidden=false;$("#s2").style.fontWeight="400";$("#s3").style.fontWeight="700";$("#totp").focus();toast(L("Ange koden som autentiseringsappen visar just nu.","Enter the code the authenticator app shows right now."),"");return}
-    if(j.enroll){toast("");TOKEN=j.token;await startEnroll();return}
+    if(j.enroll){toast("");$("#replaceNote").hidden=!j.replace;TOKEN=j.token;await startEnroll();return}
     signedIn(j);
   }catch(e){toast(e.message,"err")}finally{busy($("#confirmCode"),false);$("#totp").value=""}
 };
