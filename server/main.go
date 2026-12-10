@@ -18,11 +18,15 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha1"
 	"crypto/sha256"
+	"crypto/subtle"
 	"crypto/tls"
 	"crypto/x509"
 	"embed"
+	"encoding/base32"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
@@ -86,6 +90,7 @@ type config struct {
 	upstashToken    string
 	ownerMap        map[string][]string
 	unlimitedEmails []string
+	adminTOTP       map[string][]byte // e-post -> hemlig nyckel för autentiseringsappen
 }
 
 func env(key, def string) string {
@@ -141,6 +146,11 @@ func loadConfig() config {
 		ownerMap:        parseOwnerMap(os.Getenv("OWNER_MAP")),
 		unlimitedEmails: parseList(os.Getenv("UNLIMITED_EMAILS")),
 	}
+	totp, err := parseTOTPConfig(os.Getenv("ADMIN_TOTP"))
+	if err != nil {
+		log.Fatalf("ADMIN_TOTP: %v", err)
+	}
+	c.adminTOTP = totp
 	if c.addr == "" {
 		// Render och liknande plattformar anger porten i PORT.
 		if p := os.Getenv("PORT"); p != "" {
@@ -173,6 +183,27 @@ func loadConfig() config {
 	}
 	if c.adminToken != "" && len(c.adminToken) < 20 {
 		log.Fatal("ADMIN_TOKEN måste vara minst 20 tecken")
+	}
+	if len(c.adminTOTP) > 0 {
+		for e := range c.adminTOTP {
+			if !hasStr(c.adminEmails, e) {
+				log.Fatal("ADMIN_TOTP innehåller en adress som inte finns i ADMIN_EMAILS")
+			}
+		}
+		missing := 0
+		for _, e := range c.adminEmails {
+			if _, ok := c.adminTOTP[e]; !ok {
+				missing++
+			}
+		}
+		if missing > 0 {
+			log.Printf("VARNING: %d administratör(er) i ADMIN_EMAILS saknar nyckel i ADMIN_TOTP och kan inte logga in", missing)
+		}
+		if c.adminToken != "" {
+			// En token kan inte kombineras med en autentiseringsapp, så den stängs av.
+			log.Println("ADMIN_TOKEN ignoreras eftersom ADMIN_TOTP är satt")
+			c.adminToken = ""
+		}
 	}
 	switch strings.ToLower(strings.TrimSpace(c.emailPolicy)) {
 	case "domain", "":
@@ -318,6 +349,7 @@ type server struct {
 	dyn     []string
 	db      *upstash
 	owners  map[string][]string
+	totpOK  map[string]int64 // senast godkända tidssteg per administratör (skydd mot återanvända koder)
 }
 
 func (s *server) mac(msg string) string {
@@ -836,8 +868,112 @@ func (s *server) adminEntry(r *http.Request, who, detail, action string) histEnt
 	return histEntry{Time: time.Now().UTC(), Event: "admin", Host: detail, Email: who, IP: s.ipLabel(r), Result: action}
 }
 
+// ---------------------------------------------------------------------------
+// Autentiseringsapp (TOTP enligt RFC 6238: HMAC-SHA1, 6 siffror, 30 sekunder),
+// samma inställningar som Google Authenticator och Microsoft Authenticator använder.
+// ---------------------------------------------------------------------------
+
+const (
+	totpStep     = 30
+	totpMinBytes = 20 // 160 bitar, som RFC 4226 rekommenderar (32 tecken i base32)
+)
+
+// parseTOTPConfig läser ADMIN_TOTP på formen "namn@foretag.se:BASE32,annan@foretag.se:BASE32".
+// Felmeddelanden innehåller aldrig själva nyckeln.
+func parseTOTPConfig(v string) (map[string][]byte, error) {
+	// Felmeddelanden anger postens nummer, aldrig e-postadressen eller nyckeln (loggen får inte innehålla dem).
+	out := map[string][]byte{}
+	n := 0
+	for _, part := range strings.Split(v, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		n++
+		i := strings.LastIndex(part, ":")
+		if i <= 0 {
+			return nil, fmt.Errorf("post %d ska ha formen e-post:nyckel", n)
+		}
+		email := strings.ToLower(strings.TrimSpace(part[:i]))
+		if !strings.Contains(email, "@") {
+			return nil, fmt.Errorf("post %d ska börja med en e-postadress", n)
+		}
+		key, err := decodeTOTPKey(part[i+1:])
+		if err != nil {
+			return nil, fmt.Errorf("nyckeln i post %d är inte giltig base32", n)
+		}
+		if len(key) < totpMinBytes {
+			return nil, fmt.Errorf("nyckeln i post %d är för kort: minst %d byte (%d tecken i base32) krävs", n, totpMinBytes, (totpMinBytes*8+4)/5)
+		}
+		if _, dup := out[email]; dup {
+			return nil, fmt.Errorf("post %d har samma e-postadress som en tidigare post", n)
+		}
+		out[email] = key
+	}
+	return out, nil
+}
+
+// decodeTOTPKey tål mellanslag, bindestreck, gemener och utfyllnad med =.
+func decodeTOTPKey(s string) ([]byte, error) {
+	s = strings.ToUpper(strings.NewReplacer(" ", "", "-", "", "=", "").Replace(strings.TrimSpace(s)))
+	if s == "" {
+		return nil, errors.New("tom")
+	}
+	return base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(s)
+}
+
+// totpValue räknar ut koden för ett tidssteg (RFC 4226, avsnitt 5.3).
+func totpValue(key []byte, counter uint64) uint32 {
+	var msg [8]byte
+	binary.BigEndian.PutUint64(msg[:], counter)
+	m := hmac.New(sha1.New, key)
+	m.Write(msg[:])
+	sum := m.Sum(nil)
+	off := sum[len(sum)-1] & 0x0f
+	return (binary.BigEndian.Uint32(sum[off:off+4]) & 0x7fffffff) % 1000000
+}
+
+// checkTOTP godtar koden för nuvarande tidssteg och ett steg före eller efter (klockor går olika).
+// En kod som redan har använts, eller en äldre, godtas inte.
+func (s *server) checkTOTP(email, code string, now time.Time) bool {
+	key, ok := s.cfg.adminTOTP[email]
+	if !ok {
+		return false
+	}
+	code = strings.NewReplacer(" ", "", "-", "").Replace(strings.TrimSpace(code))
+	if len(code) != 6 {
+		return false
+	}
+	for _, c := range code {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	step := now.Unix() / totpStep
+	match := int64(-1)
+	for d := int64(-1); d <= 1; d++ {
+		want := fmt.Sprintf("%06d", totpValue(key, uint64(step+d)))
+		if subtle.ConstantTimeCompare([]byte(want), []byte(code)) == 1 {
+			match = step + d
+		}
+	}
+	if match < 0 {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.totpOK == nil {
+		s.totpOK = map[string]int64{}
+	}
+	if match <= s.totpOK[email] {
+		return false
+	}
+	s.totpOK[email] = match
+	return true
+}
+
 func (s *server) handleAdminConfig(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, obj{"email_login": len(s.cfg.adminEmails) > 0, "token_login": s.cfg.adminToken != ""})
+	writeJSON(w, http.StatusOK, obj{"email_login": len(s.cfg.adminEmails) > 0, "token_login": s.cfg.adminToken != "", "totp": len(s.cfg.adminTOTP) > 0})
 }
 
 // handleAdminLoginStart svarar alltid likadant, så att ingen kan ta reda på vilka adresser som är administratörer.
@@ -897,6 +1033,7 @@ func (s *server) handleAdminLoginConfirm(w http.ResponseWriter, r *http.Request)
 	var body struct {
 		ID   string `json:"id"`
 		Code string `json:"code"`
+		TOTP string `json:"totp"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErr(w, http.StatusBadRequest, "bad_request", "Ogiltig begäran.")
@@ -921,14 +1058,22 @@ func (s *server) handleAdminLoginConfirm(w http.ResponseWriter, r *http.Request)
 	}
 	good := hmac.Equal([]byte(s.mac("code:"+body.ID+":"+strings.TrimSpace(body.Code))), []byte(p.codeMAC))
 	email := p.email
-	if good {
-		delete(s.pend, body.ID)
-	}
 	s.mu.Unlock()
+	// Koden från appen kontrolleras bara när e-postkoden stämmer, så att den inte förbrukas i onödan.
+	if good && len(s.cfg.adminTOTP) > 0 {
+		good = s.checkTOTP(email, body.TOTP, time.Now())
+	}
 	if !good || !s.isAdminEmail(email) {
-		writeErr(w, http.StatusBadRequest, "wrong_code", "Fel kod, eller så har koden gått ut.")
+		msg := "Fel kod, eller så har koden gått ut."
+		if len(s.cfg.adminTOTP) > 0 {
+			msg = "Fel kod från e-post eller autentiseringsappen, eller så har koden gått ut."
+		}
+		writeErr(w, http.StatusBadRequest, "wrong_code", msg)
 		return
 	}
+	s.mu.Lock()
+	delete(s.pend, body.ID)
+	s.mu.Unlock()
 	s.record(s.adminEntry(r, email, "", "login"))
 	tok := s.signSession(session{Host: "admin", Email: email, Exp: time.Now().Add(30 * time.Minute).Unix()})
 	writeJSON(w, http.StatusOK, obj{"token": tok, "email": email, "expires_in": 1800})

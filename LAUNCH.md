@@ -6,7 +6,7 @@ Bocka av innan du delar länken med allmänheten.
 - [ ] GitHub Actions är gröna (Go-bygget, `go vet`, `go test`, PowerShell-kontrollen). Servern är aldrig kompilerad av mig, så detta är den första riktiga kontrollen.
 - [ ] Tjänsten är *Live* i Render och `https://<din-tjänst>/healthz` svarar `ok`.
 - [ ] `ENABLE_WHOAMI` är **av** (inte `true`) och `TRUST_PROXY_HEADER` är verifierad (olika IP från olika enheter).
-- [ ] `VERIFY_SECRET` är satt och ändras aldrig. `ADMIN_EMAILS` är satt. `ADMIN_TOKEN` är tom om du inte behöver den.
+- [ ] `VERIFY_SECRET` är satt och ändras aldrig. `ADMIN_EMAILS` är satt. `ADMIN_TOTP` är satt för alla administratörer (se RENDER.md avsnitt 14), och inloggning med appen är provad. `ADMIN_TOKEN` är tom.
 - [ ] `EMAIL_POLICY` är satt som du vill (`domain` eller `all`). `CONTACT=info@techstage.se`.
 - [ ] Upstash är kopplat: admin-sidan visar "Sparas permanent i Upstash". Starta om tjänsten och kontrollera att historik och spärrar finns kvar.
 - [ ] Egen domän och HTTPS fungerar, och `/admin.html` kräver inloggning.
