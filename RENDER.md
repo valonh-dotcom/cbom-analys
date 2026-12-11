@@ -150,3 +150,31 @@ Kundkontona sparas i Upstash (`cbom:customers`). Utan Upstash försvinner de vid
 ## 16. Språk i admin
 
 Admin finns på svenska och engelska. Välj språk uppe till höger. Valet delas med startsidan under besöket.
+
+## 17. Logga in som administratör med BesaID
+
+Administratörer kan logga in med BesaID-appen i stället för e-postkod och autentiseringsapp. BesaID räcker ensam: nyckeln i telefonen och PIN-koden är två faktorer. E-postkod och app fungerar som förut, och adressen i BesaID måste finnas i `ADMIN_EMAILS`.
+
+CBOM-analys är en vanlig OIDC-klient hos BesaID:s inloggningstjänst (`besaid-oidc`). Inget certifikat behövs i CBOM-analys. Själva inloggningen i appen skrivs under med ML-DSA-65 och kontrolleras av besaid-oidc. CBOM-analys kontrollerar sedan ID-token (RS256) mot besaid-oidc:s nycklar, och att den gäller just den här inloggningen och gjordes med BesaID-nyckeln.
+
+1. Skapa klienten i besaid-oidc (administratören av BesaID gör det en gång):
+   ```powershell
+   $H = @{ Authorization = "Bearer $(Read-Host 'OIDC_ADMIN_TOKEN')" }
+   $r = Invoke-RestMethod -Method Put -Uri "https://besaid-oidc.onrender.com/admin/v1/clients/cbom-analys" -Headers $H -ContentType "application/json" `
+     -Body (@{ name = "CBOM-analys"; kind = "web"; alg = "RS256"
+               redirectUris = @("https://cbom.techstage.se/admin/api/besaid/callback", "https://cbom-analys.onrender.com/admin/api/besaid/callback") } | ConvertTo-Json)
+   $r.clientSecret | Set-Clipboard   # visas bara nu
+   ```
+2. Lägg in i Render, under **Environment**:
+
+   | Variabel | Värde |
+   |---|---|
+   | `BESAID_OIDC_ISSUER` | `https://besaid-oidc.onrender.com` |
+   | `BESAID_OIDC_CLIENT_ID` | `cbom-analys` |
+   | `BESAID_OIDC_CLIENT_SECRET` | klienthemligheten från steg 1 (klistra in från urklipp) |
+   | `BESAID_OIDC_REDIRECT_URIS` | `https://cbom.techstage.se/admin/api/besaid/callback,https://cbom-analys.onrender.com/admin/api/besaid/callback` |
+
+3. Spara. Knappen **Logga in med BesaID** visas på `/admin.html`. Texten i appen är "Logga in på CBOM-analys".
+
+Inloggningen loggas i adminloggen som `login-besaid` (eller `login-besaid-denied` om adressen inte är administratör). Sessionen gäller i 30 minuter, som vid övriga inloggningar. Klienthemligheten byts genom att köra steg 1 igen med `rotateSecret = $true`.
+

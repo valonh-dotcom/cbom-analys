@@ -48,6 +48,14 @@ services:
         value: required        # tvåstegsverifiering: varje administratör registrerar Google/Microsoft Authenticator vid första inloggningen
       - key: ADMIN_TOTP
         sync: false            # valfritt: fasta nycklar (e-post:nyckel). Behövs inte med ADMIN_MFA=required.
+      - key: BESAID_OIDC_ISSUER
+        sync: false            # valfritt: inloggning med BesaID för administratörer, t.ex. https://besaid-oidc.onrender.com (RENDER.md, avsnitt 17)
+      - key: BESAID_OIDC_CLIENT_ID
+        sync: false
+      - key: BESAID_OIDC_CLIENT_SECRET
+        sync: false
+      - key: BESAID_OIDC_REDIRECT_URIS
+        sync: false            # https://<värd>/admin/api/besaid/callback, kommaseparerade
       - key: ADMIN_TOKEN
         sync: false            # valfritt reservlösenord till admin (minst 20 tecken). Lämna tom om du inte vill ha det.
     # Historik som överlever omstarter kräver en betald plan och en disk. Avkommentera då:
