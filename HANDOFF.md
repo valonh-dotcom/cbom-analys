@@ -6,6 +6,7 @@
 - Webbsidan och adminsidan är provkörda i Chromium (flöde, engelska, portar, XSS med skadlig CBOM-fil, certifikatfynd).
 
 ## Inte verifierat
+- Inloggning med BesaID för administratörer (gren `admin1`, OIDC via besaid-oidc): testad mot en falsk OIDC-provider (lyckat flöde och 23 avvisningsfall), inte mot riktiga besaid-oidc. Se `RENDER.md`, avsnitt 17.
 - En riktig skanning mot en publik webbplats (görs på Render efter driftsättning).
 - Att `TRUST_PROXY_HEADER=CF-Connecting-IP` inte kan förfalskas på Render. Kontrollera med `ENABLE_WHOAMI=true` och stäng sedan av.
 

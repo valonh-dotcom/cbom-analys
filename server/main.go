@@ -362,6 +362,7 @@ type server struct {
 	mfaPend   map[string]*mfaPending // påbörjade registreringar
 	customers map[string]*customer   // kundkonton med obegränsade skanningar
 	mailSync  bool                   // skicka e-post direkt i stället för i bakgrunden (tester)
+	besaid    *besaidOIDC            // inloggning för administratörer med BesaID (nil = av)
 }
 
 func (s *server) mac(msg string) string {
@@ -1687,7 +1688,8 @@ func (s *server) mfaNotice(email, what string) {
 }
 
 func (s *server) handleAdminConfig(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, obj{"email_login": len(s.cfg.adminEmails) > 0, "token_login": s.cfg.adminToken != "", "totp": s.cfg.adminMFA, "mfa": s.cfg.adminMFA})
+	writeJSON(w, http.StatusOK, obj{"email_login": len(s.cfg.adminEmails) > 0, "token_login": s.cfg.adminToken != "", "totp": s.cfg.adminMFA, "mfa": s.cfg.adminMFA,
+		"besaid": s.besaid != nil && len(s.cfg.adminEmails) > 0})
 }
 
 // handleAdminLoginStart och handleAccountLoginStart svarar alltid likadant, så att ingen kan ta reda
@@ -3435,6 +3437,15 @@ func main() {
 	case cfg.brevoKey != "" && cfg.mailFrom != "":
 		s.mail = brevoMailer{apiKey: cfg.brevoKey, from: cfg.mailFrom, fromName: cfg.mailFromName}
 	}
+	besaid, err := newBesaidOIDC(os.Getenv("BESAID_OIDC_ISSUER"), os.Getenv("BESAID_OIDC_CLIENT_ID"),
+		os.Getenv("BESAID_OIDC_CLIENT_SECRET"), os.Getenv("BESAID_OIDC_REDIRECT_URIS"))
+	if err != nil {
+		log.Fatalf("BesaID: %v", err)
+	}
+	if besaid != nil {
+		s.besaid = besaid
+		log.Printf("Inloggning med BesaID för administratörer är på (%s).", besaid.issuer)
+	}
 	if cfg.upstashURL != "" {
 		s.db = &upstash{url: cfg.upstashURL, token: cfg.upstashToken, hc: &http.Client{Timeout: 8 * time.Second}}
 		log.Println("Historik och spärrlista sparas i Upstash Redis.")
@@ -3490,6 +3501,11 @@ func main() {
 		mux.HandleFunc("/admin/api/mfa/setup", s.handleMFASetup)
 		mux.HandleFunc("/admin/api/mfa/activate", s.handleMFAActivate)
 		mux.HandleFunc("/admin/api/mfa", s.handleAdminMFA)
+		if s.besaid != nil {
+			mux.HandleFunc("/admin/api/besaid/start", s.handleBesaidStart)
+			mux.HandleFunc("/admin/api/besaid/callback", s.handleBesaidCallback)
+			mux.HandleFunc("/admin/api/besaid/finish", s.handleBesaidFinish)
+		}
 	}
 	if s.mail != nil {
 		// Kundkonton loggar in med samma metod som administratörer.

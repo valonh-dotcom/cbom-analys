@@ -1,5 +1,9 @@
 # Ändringslogg
 
+## Kommande
+
+- Administratörer kan logga in med BesaID (knappen **Logga in med BesaID** i admin). BesaID räcker ensam, utan e-postkod eller kod från autentiseringsappen. Kopplingen går via BesaID:s inloggningstjänst med OIDC (code flow med PKCE), se `RENDER.md`, avsnitt 17.
+
 ## 0.2.0
 
 - Tydligare besked när samma kod från appen används två gånger, till exempel på dator och mobil samtidigt: *Koden har redan använts, vänta på nästa kod*. Det räknas inte längre som ett felförsök. En ny telefon kan aktiveras direkt efter att den gamla har använts.
