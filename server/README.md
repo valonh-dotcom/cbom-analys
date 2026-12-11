@@ -9,7 +9,7 @@ cp ../docs/index.html web/index.html      # eller: python ../tools/build.py
 VERIFY_SECRET="byt-till-en-lång-slumpmässig-sträng" go run .
 ```
 
-Kräver Go 1.25 eller senare. Med Docker (från repots rot):
+Kräver Go 1.27 eller senare (ML-DSA för inloggning med BesaID). Med Docker (från repots rot):
 
 ```
 docker build -t cbom-server .

@@ -10,9 +10,10 @@ Webbtjänst som skannar TLS-konfigurationen hos publika webbplatser, visar en be
 - `docs/index.html` publiceras även via GitHub Pages; där finns ingen server, så bara inläsning av CBOM-filer fungerar.
 
 ## Struktur
-- `server/main.go` – Go-servern (Go 1.25, bara standardbiblioteket): skanning, SSRF-skydd, hastighetsgränser, e-postverifiering via Brevo, admin, historik (minne, fil eller Upstash Redis), GDPR-sök och radering.
+- `server/besaid_oidc.go` (BesaID via OIDC, `/admin.html`) och `server/besaid_rp.go` (BesaID direkt mot RP-API:t med CBOM-certifikatet, `/admin2.html`).
+- `server/main.go` – Go-servern (Go 1.27, bara standardbiblioteket): skanning, SSRF-skydd, hastighetsgränser, e-postverifiering via Brevo, admin, historik (minne, fil eller Upstash Redis), GDPR-sök och radering.
 - `server/main_test.go` – tester.
-- `server/web/` – `admin.html` (svenska/engelska via ordlistan `EN` och reglerna `RX`), `konto.html` (kundinloggning), `qr.js` (QR-generator, delas av admin och kundsidan) och juridiska sidor i par: `villkor.html`/`terms.html`, `integritet.html`/`privacy.html`, `om-skannern.html`/`about-scanner.html`. `server/web/index.html` kopieras från `docs/index.html` vid bygget och checkas inte in.
+- `server/web/` – `admin.html` (svenska/engelska via ordlistan `EN` och reglerna `RX`; inloggning med BesaID via OIDC), `admin2.html` (samma admin, men BesaID-inloggning direkt mot RP-API:t med QR-kod; ändringar i admin görs i båda), `konto.html` (kundinloggning), `qr.js` (QR-generator, delas av admin och kundsidan) och juridiska sidor i par: `villkor.html`/`terms.html`, `integritet.html`/`privacy.html`, `om-skannern.html`/`about-scanner.html`. `server/web/index.html` kopieras från `docs/index.html` vid bygget och checkas inte in.
 - `docs/index.html` – hela webbsidan (HTML, CSS och JavaScript i en fil).
 - `src/` – PowerShell-skanner och lokal körning för Windows. `tools/build.py` bygger allt-i-ett-filen.
 - `Dockerfile` (i roten), `render.yaml`, `.github/workflows/check.yml` (Go, JavaScript-syntax, PowerShell-syntax).
@@ -29,7 +30,7 @@ go test ./...
 VERIFY_SECRET=minst-16-tecken-lokalt MAIL_PROVIDER=log ADMIN_EMAILS=du@example.org go run .
 # http://localhost:8080 och http://localhost:8080/admin.html
 ```
-Koden kräver Go 1.25 (`tls.ConnectionState.CurveID` och `//go:debug tlssha1`). Med äldre Go går den inte att bygga.
+Koden kräver Go 1.27 (`crypto/mldsa` för inloggning med BesaID, `tls.ConnectionState.CurveID` och `//go:debug tlssha1`). Med äldre Go går den inte att bygga.
 
 ## Regler
 - **Hemligheter** (BREVO_API_KEY, VERIFY_SECRET, UPSTASH-token, ADMIN_TOKEN, ADMIN_TOTP). Nycklar för autentiseringsappen sparas krypterade i Upstash (`cbom:mfa`) med nyckel härledd från VERIFY_SECRET hör hemma i Render, aldrig i repot eller i loggar.

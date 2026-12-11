@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin – CBOM-analys</title>
+<style>
+:root{--bg:#eef2f5;--panel:#fff;--ink:#14212b;--muted:#566874;--line:#d3dce3;--accent:#4b3bd6;--ok:#1b7a50;--okbg:#dff3e8;--bad:#a8231b;--badbg:#fbdcd8;--warn:#8a5a00;--warnbg:#fbeccb;--info:#4b3bd6;--infobg:#dcebf5;--neu:#4a5d6b;--neubg:#e3e9ee;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a22;--panel:#172530;--ink:#e6eef3;--muted:#98aab7;--line:#2b3d4a;--accent:#a99cff;--ok:#6fd3a0;--okbg:#14392a;--bad:#ff9e94;--badbg:#46201c;--warn:#f0c060;--warnbg:#3d2f0c;--info:#a99cff;--infobg:#14344a;--neu:#a6b8c4;--neubg:#22313c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+.shell{max-width:1120px;margin:0 auto;padding:16px 16px 64px}
+header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+header.top h1{font-size:1.4rem;margin:0;flex:1 1 auto}
+.chip{background:var(--neubg);color:var(--neu);border-radius:99px;padding:3px 12px;font-size:.9rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+h2{font-size:1.1rem;margin:0 0 4px}
+label{display:block;font-weight:600;margin:0 0 4px}
+input,select,button{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+button{background:var(--panel);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:700}
+button.danger{color:var(--bad);border-color:var(--bad)}
+button:disabled{opacity:.6;cursor:progress}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.field{flex:1 1 220px}.field input,.field select{width:100%}
+.note{color:var(--muted);font-size:.92rem;margin:6px 0 0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 16px;flex:0 0 auto;white-space:nowrap}
+.tabs button[aria-selected=true]{border-color:var(--accent);font-weight:700}
+.toast{position:sticky;top:8px;z-index:5;display:flex;gap:10px;align-items:flex-start;border-radius:8px;padding:10px 14px;margin-bottom:12px;border:1px solid var(--line);background:var(--infobg);color:var(--ink)}
+.toast[hidden]{display:none}.toast.ok{background:var(--okbg);color:var(--ok);border-color:var(--ok)}.toast.err{background:var(--badbg);color:var(--bad);border-color:var(--bad)}
+.toast span{flex:1}.toast button{padding:0 8px;border:0;background:none;color:inherit}
+.banner{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin-bottom:16px}
+.scroll{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);color:var(--muted);font-weight:600;z-index:1}
+tbody tr:hover{background:var(--neubg)}
+td.wrapc{white-space:normal;word-break:break-word}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:.88rem}
+.b{display:inline-block;border-radius:99px;padding:1px 10px;font-size:.82rem;font-weight:600}
+.b.ok{background:var(--okbg);color:var(--ok)}.b.bad{background:var(--badbg);color:var(--bad)}.b.warn{background:var(--warnbg);color:var(--warn)}.b.info{background:var(--infobg);color:var(--info)}.b.neu{background:var(--neubg);color:var(--neu)}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+.steps{display:flex;gap:8px;color:var(--muted);font-size:.9rem;margin:0 0 12px}.steps b{color:var(--ink)}
+details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
+[hidden]{display:none!important}
+.linkbtn{border:0;background:none;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font-size:inherit;text-align:left}
+#langSel button{padding:4px 10px}#langSel button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:700}
+.enroll{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;margin-top:12px}
+.qrbox{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;line-height:0}
+.enroll ol{margin:0 0 10px;padding-left:20px}.enroll li{margin:0 0 6px}
+.keytxt{font-family:ui-monospace,Consolas,monospace;font-size:1rem;letter-spacing:.04em;word-break:break-all}
+/* Mobil: flikarna scrollar i sidled, tabellrader visas som kort och knappar är lätta att träffa. */
+@media (max-width:700px){
+  .shell{padding:12px 10px 48px}
+  header.top{gap:8px}header.top h1{font-size:1.15rem;flex-basis:100%}
+  .card{padding:14px 12px}
+  .tabs{margin:0 -10px 14px;padding:0 6px}
+  .tabs button{padding:12px 12px}
+  input,select,button{min-height:44px}
+  .linkbtn{min-height:0;padding:6px 0}
+  #langSel button{padding:4px 12px}
+  .row>button{flex:1 1 140px}#langSel>button{flex:0 0 auto}
+  .steps{flex-wrap:wrap}
+  .scroll{max-height:none;overflow:visible;border:0}
+  .scroll table,.scroll tbody,.scroll tr,.scroll td{display:block;width:100%}
+  .scroll thead{display:none}
+  .scroll tr{border:1px solid var(--line);border-radius:8px;padding:6px 12px;margin-bottom:10px;background:var(--panel)}
+  tbody tr:hover{background:var(--panel)}
+  .scroll td{position:relative;border:0;padding:5px 0 5px 40%;min-height:1.9em;white-space:normal;overflow-wrap:anywhere}
+  .scroll td::before{content:attr(data-label);position:absolute;left:0;top:7px;width:38%;color:var(--muted);font-size:.8rem;font-weight:600;line-height:1.3;overflow-wrap:normal;hyphens:auto}
+  .scroll td:empty{display:none}
+  .scroll td button{min-height:40px;margin:2px 4px 2px 0}
+  .empty{border:1px dashed var(--line);border-radius:8px}
+  .enroll{gap:14px}.qrbox{margin:0 auto}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="top">
+  <h1>Admin – CBOM-analys</h1>
+  <div class="row" id="langSel" role="group" aria-label="Språk / Language"><button type="button" data-lang="sv">Svenska</button><button type="button" data-lang="en">English</button></div>
+  <span class="chip" id="userChip" hidden></span>
+  <button id="openScanner" hidden>Öppna skannern</button>
+  <button id="logout" hidden>Logga ut</button>
+</header>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button id="toastClose" aria-label="Stäng meddelande">✕</button></div>
+
+<section class="card" id="loginCard">
+  <h2>Logga in som administratör</h2>
+  <div id="besaidLogin" hidden>
+    <div class="row"><button class="primary" id="besaidBtn">Logga in med BesaID</button></div>
+    <div class="enroll" id="besaidBox" hidden>
+      <div class="qrbox" id="besaidQR" aria-label="QR-kod för BesaID"></div>
+      <div style="flex:1 1 260px">
+        <ol>
+          <li>Öppna BesaID-appen i telefonen.</li>
+          <li>Skanna QR-koden. Den byts varje sekund.</li>
+          <li>Kontrollera att appen visar <b>Logga in som administratör i CBOM-analys</b> och bekräfta med din PIN-kod.</li>
+        </ol>
+        <p class="note" id="besaidStatus" aria-live="polite"></p>
+        <button id="besaidCancel">Avbryt</button>
+      </div>
+    </div>
+    <p class="note" id="besaidHelp">Snabbast och säkrast: skanna QR-koden med BesaID-appen. Ingen kod behövs.</p>
+    <p class="note" id="besaidOr"><b>Eller logga in med e-post:</b></p>
+  </div>
+  <p class="steps"><b id="s1">1. Ange din e-postadress</b><span>→</span><span id="s2">2. Ange koden</span><span id="s3sep" hidden>→</span><span id="s3" hidden>3. Kod från appen</span></p>
+  <div id="emailLogin" hidden>
+    <div class="row" id="step1">
+      <div class="field"><label for="email">E-postadress</label><input id="email" type="email" autocomplete="email" placeholder="namn@foretag.se"></div>
+      <button class="primary" id="sendCode">Skicka kod</button>
+    </div>
+    <div class="row" id="step2" hidden>
+      <div class="field" style="max-width:220px"><label for="code" id="codeLabel">Kod från e-post</label><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 siffror"></div>
+      <div class="field" id="totpField" style="max-width:220px" hidden><label for="totp">Kod från autentiseringsappen</label><input id="totp" type="text" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="6 siffror"></div>
+      <button class="primary" id="confirmCode">Logga in</button>
+      <button id="backBtn">Tillbaka</button>
+    </div>
+    <p class="note" id="methodSwitch" hidden><button type="button" class="linkbtn" id="toEmail">Första gången, ny telefon eller har du inte appen till hands? Få en kod via e-post i stället</button><button type="button" class="linkbtn" id="toApp" hidden>Har du redan registrerat appen? Använd koden från appen i stället</button></p>
+    <p class="note">Bara adresser som administratören har lagt upp kan logga in. Du får samma besked oavsett om adressen finns. Koden gäller i 10 minuter och sessionen i 30 minuter.<span id="totpNote" hidden> Tvåstegsverifiering är påslagen: du loggar in med koden från Google Authenticator eller Microsoft Authenticator. Första gången, eller om du har bytt eller tappat telefonen, får du i stället en kod via e-post och registrerar appen.</span></p>
+    <div id="enrollStep" hidden>
+      <h2 style="margin-top:8px">Registrera autentiseringsappen</h2>
+      <p class="note">Det här gör du en gång. Därefter loggar du in med bara koden från appen.</p>
+      <p class="note" id="replaceNote" hidden style="color:var(--warn)">Du registrerar en ny telefon. Den app du har i dag slutar fungera när du aktiverar den nya.</p>
+      <div class="enroll" id="enrollBox"></div>
+    </div>
+  </div>
+  <div id="tokenLogin" hidden>
+    <details><summary>Logga in med token (reservläge)</summary>
+      <div class="row" style="margin-top:8px">
+        <div class="field"><label for="tok">Admin-token</label><input id="tok" type="password" autocomplete="new-password"></div>
+        <button id="login">Logga in med token</button>
+      </div>
+    </details>
+  </div>
+  <p class="note" id="noAdmin" hidden>Admin är inte aktiverat. Lägg in <code>ADMIN_EMAILS</code> i Render och starta om tjänsten.</p>
+</section>
+
+<div id="app" hidden>
+  <div class="banner" id="memBanner" hidden>Historiken och spärrlistan sparas bara i serverns minne och försvinner vid omstart. Koppla Upstash för permanent lagring (se RENDER.md).</div>
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="history" aria-selected="true">Historik</button>
+    <button role="tab" data-tab="blocks" aria-selected="false">Spärrade domäner <span class="b neu" id="blockCount">0</span></button>
+    <button role="tab" data-tab="customers" aria-selected="false">Kunder</button>
+    <button role="tab" data-tab="owners" aria-selected="false">Godkända kopplingar</button>
+    <button role="tab" data-tab="gdpr" aria-selected="false">Dataskydd</button>
+    <button role="tab" data-tab="adminlog" aria-selected="false">Adminlogg</button>
+    <button role="tab" data-tab="mfa" aria-selected="false">Tvåstegsverifiering</button>
+  </div>
+
+  <section id="tab-history">
+    <div class="card">
+      <h2>Skanningar och koder</h2>
+      <p class="note">Vem som skannat vilken domän, och vilka som begärt koder. Nyaste först.</p>
+      <div class="row" style="margin-top:12px">
+        <div class="field"><label for="q">Sök</label><input id="q" type="search" placeholder="Domän, e-post, namn eller IP"></div>
+        <div class="field" style="max-width:200px"><label for="ev">Visa</label><select id="ev"><option value="">Alla händelser</option><option value="scan">Skanningar</option><option value="verify">Skickade koder</option></select></div>
+        <button class="primary" id="search">Sök</button>
+        <button id="csv">Ladda ner CSV</button>
+      </div>
+      <p class="note" id="info"></p>
+      <div class="scroll"><table><thead><tr><th>Tid</th><th>Händelse</th><th>Domän</th><th>E-post</th><th>Namn</th><th>IP</th><th>Resultat</th></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>Inga poster hittades.</div></div>
+    </div>
+  </section>
+
+  <section id="tab-blocks" hidden>
+    <div class="card">
+      <h2>Spärrade domäner</h2>
+      <p class="note">Spärrade domäner (och deras underdomäner) kan varken skannas eller få koder skickade. Spärren gäller direkt.</p>
+      <div class="row" style="margin-top:12px">
+        <div class="field"><label for="dom">Domän att spärra</label><input id="dom" type="text" placeholder="example.org"></div>
+        <button class="primary" id="block">Spärra</button>
+      </div>
+      <p class="note" id="blinfo"></p>
+      <div class="scroll"><table><thead><tr><th>Domän</th><th>Källa</th><th>Åtgärd</th></tr></thead><tbody id="brows"></tbody></table><div class="empty" id="bempty" hidden>Inga domäner är spärrade.</div></div>
+    </div>
+  </section>
+
+  <section id="tab-customers" hidden>
+    <div class="card">
+      <h2>Kundkonton</h2>
+      <p class="note">Kunder med konto loggar in på <a href="/konto.html">/konto.html</a> med samma metod som administratörer och får obegränsade skanningar. Skanningsvillkoren, spärrlistan och domänregeln (<code>EMAIL_POLICY</code>) gäller fortfarande. Allt som görs här loggas i adminloggen.</p>
+      <div class="row" style="margin-top:12px">
+        <div class="field"><label for="c-email">E-postadress</label><input id="c-email" type="email" placeholder="namn@kund.se"></div>
+        <div class="field"><label for="c-name">Namn eller företag</label><input id="c-name" type="text" maxlength="100" placeholder="Kund AB"></div>
+        <div class="field"><label for="c-note">Anteckning (valfri)</label><input id="c-note" type="text" maxlength="300" placeholder="Avtal, fakturanummer …"></div>
+        <button class="primary" id="c-add">Lägg till kund</button>
+      </div>
+      <p class="note" id="c-info"></p>
+      <div class="scroll"><table><thead><tr><th>E-post</th><th>Namn</th><th>Status</th><th>Autentiseringsapp</th><th>Senast inloggad</th><th>Skapad</th><th>Anteckning</th><th>Åtgärd</th></tr></thead><tbody id="c-rows"></tbody></table><div class="empty" id="c-empty" hidden>Inga kundkonton ännu.</div></div>
+    </div>
+  </section>
+
+  <section id="tab-owners" hidden>
+    <div class="card">
+      <h2>Godkända kopplingar</h2>
+      <p class="note">Låter personer med en e-postadress på en viss domän skanna andra domäner som företaget äger, till exempel SaaS-tjänster utan egna e-postadresser. Lägg bara upp kopplingar du har kontrollerat. Tänk på att du också behöver ha rätt att skanna tjänstens infrastruktur om en leverantör driver den.</p>
+      <div class="row" style="margin-top:12px">
+        <div class="field"><label for="oed">E-postdomän</label><input id="oed" type="text" placeholder="foretag.se (eller en e-postadress)"></div>
+        <div class="field" style="flex:2 1 320px"><label for="odoms">Domäner som får skannas (kommaseparerade)</label><input id="odoms" type="text" placeholder="tjanst1.com, tjanst2.io"></div>
+        <button class="primary" id="osave">Spara koppling</button>
+      </div>
+      <p class="note" id="oinfo"></p>
+      <div class="scroll"><table><thead><tr><th>E-postdomän</th><th>Får skanna</th><th>Källa</th><th>Åtgärd</th></tr></thead><tbody id="orows"></tbody></table><div class="empty" id="oempty" hidden>Inga kopplingar ännu. Utan koppling måste e-postadressen tillhöra webbplatsens domän.</div></div>
+    </div>
+  </section>
+
+  <section id="tab-gdpr" hidden>
+    <div class="card">
+      <h2>Dataskydd (GDPR): tillgång och radering</h2>
+      <p class="note">Hitta och radera personuppgifter i historiken, till exempel när någon begär utdrag eller radering. Fyll i en eller flera uppgifter, och alla du fyller i måste stämma. IP-adress kan anges i klartext eller som hash. Adminloggen (ansvarsloggning) raderas inte här. Radering gäller bara det som sparats i historiken, inte hos hosting- eller e-postleverantören.</p>
+      <div class="row" style="margin-top:12px">
+        <div class="field"><label for="g-email">E-postadress</label><input id="g-email" type="text" placeholder="namn@foretag.se"></div>
+        <div class="field"><label for="g-ip">IP-adress eller hash</label><input id="g-ip" type="text" placeholder="203.0.113.7"></div>
+        <div class="field"><label for="g-host">Domän</label><input id="g-host" type="text" placeholder="example.org"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="g-preview">Visa träffar</button>
+        <button id="g-export" disabled>Ladda ner träffar (CSV)</button>
+        <button class="danger" id="g-delete" disabled>Radera träffar</button>
+      </div>
+      <p class="note" id="g-info"></p>
+      <div class="scroll"><table><thead><tr><th>Tid</th><th>Händelse</th><th>Domän</th><th>E-post</th><th>Namn</th><th>IP</th><th>Resultat</th></tr></thead><tbody id="g-rows"></tbody></table><div class="empty" id="g-empty" hidden>Inga träffar. Klicka Visa träffar för att söka.</div></div>
+    </div>
+  </section>
+
+  <section id="tab-mfa" hidden>
+    <div class="card">
+      <h2>Tvåstegsverifiering</h2>
+      <p class="note" id="mfaInfo"></p>
+      <div class="scroll"><table><thead><tr><th>Administratör</th><th>Autentiseringsapp</th><th>Åtgärd</th></tr></thead><tbody id="mrows"></tbody></table></div>
+      <p class="note">Ny eller tappad telefon? Logga in med en kod via e-post (välj det vid inloggningen) och registrera den nya telefonen. Övriga administratörer får ett mejl om det. Har en administratör eller kund lämnat, eller misstänker du intrång? Nollställ appen här. Kommer du inte åt e-posten heller: sätt <code>ADMIN_MFA=off</code> i Render, logga in, nollställ dig själv och sätt tillbaka <code>ADMIN_MFA=required</code>.</p>
+      <div id="mfaSelf" hidden>
+        <h2 style="margin-top:14px">Byt telefon</h2>
+        <div class="enroll" id="selfEnrollBox"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-adminlog" hidden>
+    <div class="card">
+      <h2>Adminlogg</h2>
+      <p class="note">Alla adminåtgärder (inloggningar, sökningar, CSV-exporter, spärrar, kundkonton och tvåstegsverifiering) samt kunders inloggningar.</p>
+      <div class="scroll"><table><thead><tr><th>Tid</th><th>Vem</th><th>Åtgärd</th><th>Detalj</th><th>IP</th></tr></thead><tbody id="arows"></tbody></table><div class="empty" id="aempty" hidden>Inga adminåtgärder ännu.</div></div>
+    </div>
+  </section>
+</div>
+</div>
+
+<script src="/qr.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+// ---- Språk (svenska/engelska). Texterna skrivs på svenska; i engelskt läge översätts all text,
+// även den som skapas senare, via ordlistan EN och reglerna i RX.
+let LANG=(()=>{try{return sessionStorage.getItem("cbom-lang")||""}catch(e){return ""}})()||((navigator.language||"").toLowerCase().startsWith("sv")?"sv":"en");
+const L=(sv,en)=>LANG==="en"?en:sv;
+const EN={"Logga in med BesaID": "Sign in with BesaID", "Snabbast och säkrast: skanna QR-koden med BesaID-appen. Ingen kod behövs.": "Fastest and most secure: scan the QR code with the BesaID app. No code needed.", "Eller logga in med e-post:": "Or sign in with email:", "Öppna BesaID-appen i telefonen.": "Open the BesaID app on your phone.", "Skanna QR-koden. Den byts varje sekund.": "Scan the QR code. It changes every second.", "Kontrollera att appen visar": "Check that the app shows", "Logga in som administratör i CBOM-analys": "Logga in som administratör i CBOM-analys", "och bekräfta med din PIN-kod.": "and confirm with your PIN.", "QR-kod för BesaID": "QR code for BesaID", "Avbryt": "Cancel", "Startar…": "Starting…", "Öppna BesaID-appen och skanna QR-koden.": "Open the BesaID app and scan the QR code.", "Bekräfta i BesaID-appen.": "Confirm in the BesaID app.", "Inloggningen avbröts i BesaID-appen.": "The sign-in was cancelled in the BesaID app.", "Tiden gick ut. Försök igen.": "The time ran out. Try again.", "Inloggningen avbröts eftersom en ny startades.": "The sign-in was cancelled because a new one was started.", "Inloggningen med BesaID avbröts.": "The BesaID sign-in was cancelled.", "Inloggningen med BesaID har gått ut. Försök igen.": "The BesaID sign-in has expired. Try again.", "Kunde inte nå BesaID, försöker igen …": "Could not reach BesaID, trying again …", "Inloggningen med BesaID kunde inte kontrolleras.": "The BesaID sign-in could not be verified.", "BesaID-certifikatet är spärrat eller kunde inte kontrolleras.": "The BesaID certificate is revoked or could not be checked.", "BesaID-kontot är inte upplagt som administratör.": "The BesaID account is not set up as an administrator.", "BesaID svarar inte just nu. Försök igen om en stund.": "BesaID is not responding right now. Try again in a moment.", "För många inloggningsförsök med BesaID. Försök igen senare.": "Too many BesaID sign-in attempts. Try again later.", "För många pågående inloggningar. Försök igen om en stund.": "Too many sign-ins in progress. Try again in a moment.", "Admin – CBOM-analys": "Admin – CBOM-analys", "Öppna skannern": "Open the scanner", "Logga ut": "Sign out", "Logga in som administratör": "Sign in as administrator", "1. Ange din e-postadress": "1. Enter your email address", "2. Ange koden": "2. Enter the code", "3. Kod från appen": "3. Code from the app", "E-postadress": "Email address", "Skicka kod": "Send code", "Kod från e-post": "Code from email", "Kod från autentiseringsappen": "Code from the authenticator app", "Logga in": "Sign in", "Tillbaka": "Back", "Bara adresser som administratören har lagt upp kan logga in. Du får samma besked oavsett om adressen finns. Koden gäller i 10 minuter och sessionen i 30 minuter.": "Only addresses set up as administrators can sign in. You get the same answer whether or not the address exists. The code is valid for 10 minutes and the session for 30 minutes.", "Registrera autentiseringsappen": "Register the authenticator app", "Det här gör du en gång. Därefter loggar du in med bara koden från appen.": "You do this once. After that you sign in with just the code from the app.", "Logga in med token (reservläge)": "Sign in with a token (fallback)", "Admin-token": "Admin token", "Logga in med token": "Sign in with token", "Admin är inte aktiverat. Lägg in": "Admin is not enabled. Add", "i Render och starta om tjänsten.": "in Render and restart the service.", "Historiken och spärrlistan sparas bara i serverns minne och försvinner vid omstart. Koppla Upstash för permanent lagring (se RENDER.md).": "The history and blocklist are only kept in the server's memory and disappear on restart. Connect Upstash for permanent storage (see RENDER.md).", "Historik": "History", "Spärrade domäner": "Blocked domains", "Kunder": "Customers", "Godkända kopplingar": "Approved links", "Dataskydd": "Data protection", "Adminlogg": "Admin log", "Tvåstegsverifiering": "Two-step verification", "Skanningar och koder": "Scans and codes", "Vem som skannat vilken domän, och vilka som begärt koder. Nyaste först.": "Who scanned which domain, and who requested codes. Newest first.", "Sök": "Search", "Visa": "Show", "Alla händelser": "All events", "Skanningar": "Scans", "Skickade koder": "Codes sent", "Ladda ner CSV": "Download CSV", "Tid": "Time", "Händelse": "Event", "Domän": "Domain", "E-post": "Email", "Namn": "Name", "IP": "IP", "Resultat": "Result", "Inga poster hittades.": "No entries found.", "Spärrade domäner (och deras underdomäner) kan varken skannas eller få koder skickade. Spärren gäller direkt.": "Blocked domains (and their subdomains) can neither be scanned nor have codes sent. The block applies immediately.", "Domän att spärra": "Domain to block", "Spärra": "Block", "Källa": "Source", "Åtgärd": "Action", "Inga domäner är spärrade.": "No domains are blocked.", "Kundkonton": "Customer accounts", "Kunder med konto loggar in på": "Customers with an account sign in at", "med samma metod som administratörer och får obegränsade skanningar. Skanningsvillkoren, spärrlistan och domänregeln (": "with the same method as administrators and get unlimited scans. The scanning terms, the blocklist and the domain rule (", ") gäller fortfarande. Allt som görs här loggas i adminloggen.": ") still apply. Everything done here is logged in the admin log.", "Namn eller företag": "Name or company", "Anteckning (valfri)": "Note (optional)", "Lägg till kund": "Add customer", "Status": "Status", "Autentiseringsapp": "Authenticator app", "Senast inloggad": "Last sign-in", "Skapad": "Created", "Anteckning": "Note", "Inga kundkonton ännu.": "No customer accounts yet.", "Aktiv": "Active", "Avaktiverad": "Deactivated", "Avaktivera": "Deactivate", "Aktivera": "Activate", "Nollställ app": "Reset app", "Radera": "Delete", "Registrerad": "Registered", "Inte registrerad": "Not registered", "Från Render": "From Render", "Från Render (ADMIN_TOTP)": "From Render (ADMIN_TOTP)", "Fyll i e-postadress och namn.": "Fill in email address and name.", "Kunden är tillagd. Be kunden logga in på /konto.html.": "The customer has been added. Ask the customer to sign in at /konto.html.", "Kontot är raderat.": "The account has been deleted.", "Appen är nollställd.": "The app has been reset.", "Kontot är avaktiverat.": "The account has been deactivated.", "Kontot är aktiverat.": "The account has been activated.", "Sparar…": "Saving…", "kund": "customer", "Kund": "Customer", "Låter personer med en e-postadress på en viss domän skanna andra domäner som företaget äger, till exempel SaaS-tjänster utan egna e-postadresser. Lägg bara upp kopplingar du har kontrollerat. Tänk på att du också behöver ha rätt att skanna tjänstens infrastruktur om en leverantör driver den.": "Lets people with an email address on a given domain scan other domains the company owns, for example SaaS services without their own email addresses. Only add links you have checked. Remember that you also need permission to scan the service's infrastructure if a provider runs it.", "E-postdomän": "Email domain", "Domäner som får skannas (kommaseparerade)": "Domains that may be scanned (comma-separated)", "Spara koppling": "Save link", "Får skanna": "May scan", "Inga kopplingar ännu. Utan koppling måste e-postadressen tillhöra webbplatsens domän.": "No links yet. Without a link, the email address must belong to the website's domain.", "Ta bort": "Remove", "Ändras i Render (OWNER_MAP)": "Changed in Render (OWNER_MAP)", "Ändras i Render": "Changed in Render", "Häv spärr": "Lift block", "Kopplingen är sparad.": "The link has been saved.", "Kopplingen är borttagen.": "The link has been removed.", "Ange e-postdomän och minst en domän.": "Enter an email domain and at least one domain.", "Ange en domän, till exempel example.org.": "Enter a domain, for example example.org.", "Dataskydd (GDPR): tillgång och radering": "Data protection (GDPR): access and erasure", "Hitta och radera personuppgifter i historiken, till exempel när någon begär utdrag eller radering. Fyll i en eller flera uppgifter, och alla du fyller i måste stämma. IP-adress kan anges i klartext eller som hash. Adminloggen (ansvarsloggning) raderas inte här. Radering gäller bara det som sparats i historiken, inte hos hosting- eller e-postleverantören.": "Find and erase personal data in the history, for example when someone requests a copy or erasure. Fill in one or more details; all you fill in must match. The IP address can be given in plain text or as a hash. The admin log (accountability log) is not erased here. Erasure only applies to what is stored in the history, not at the hosting or email provider.", "IP-adress eller hash": "IP address or hash", "Visa träffar": "Show matches", "Ladda ner träffar (CSV)": "Download matches (CSV)", "Radera träffar": "Erase matches", "Inga träffar. Klicka Visa träffar för att söka.": "No matches. Click Show matches to search.", "Ange minst en av e-postadress, IP-adress eller domän.": "Enter at least one of email address, IP address or domain.", "Administratör": "Administrator", "Byt telefon": "Change phone", "Registrera": "Register", "Nollställ": "Reset", "du": "you", "i Render, logga in, nollställ dig själv och sätt tillbaka": "in Render, sign in, reset yourself and set back", "Påslagen. Administratörer och kunder loggar in med koden från appen. Den som inte har registrerat appen loggar in med en kod från e-posten och registrerar appen.": "On. Administrators and customers sign in with the code from the app. Anyone who has not registered the app signs in with a code from the email and registers the app.", "Avstängd. Sätt ADMIN_MFA=required i Render för att kräva autentiseringsapp.": "Off. Set ADMIN_MFA=required in Render to require an authenticator app.", "Den nya telefonen är registrerad. Ta bort det gamla kontot i den gamla appen.": "The new phone is registered. Remove the old account from the old app.", "Appen är registrerad. Nästa gång loggar du in med bara koden från appen.": "The app is registered. Next time you sign in with just the code from the app.", "Alla adminåtgärder (inloggningar, sökningar, CSV-exporter, spärrar, kundkonton och tvåstegsverifiering) samt kunders inloggningar.": "All admin actions (sign-ins, searches, CSV exports, blocks, customer accounts and two-step verification) and customers' sign-ins.", "Vem": "Who", "Detalj": "Detail", "Inga adminåtgärder ännu.": "No admin actions yet.", "Skanning": "Scan", "Kod skickad": "Code sent", "Admin": "Admin", "Lyckades": "Succeeded", "Inloggning": "Sign-in", "Sökning": "Search", "CSV-export": "CSV export", "Spärr": "Block", "Koppling sparad": "Link saved", "Dataskyddsradering": "Data erasure", "Koppling borttagen": "Link removed", "Spärr hävd": "Block lifted", "Spärrad": "Blocked", "Väntetid": "Cooldown", "Gräns nådd": "Limit reached", "E-post krävs": "Email required", "Uppslag misslyckades": "Lookup failed", "Intern adress": "Internal address", "Upptagen": "Busy", "Inloggning (registrering)": "Sign-in (registration)", "App registrerad": "App registered", "App nollställd": "App reset", "Kund tillagd": "Customer added", "Kund aktiverad": "Customer activated", "Kund avaktiverad": "Customer deactivated", "Kund raderad": "Customer deleted", "Fil": "File", "Render (BLOCKLIST)": "Render (BLOCKLIST)", "Stäng meddelande": "Close message", "Ange din e-postadress.": "Enter your email address.", "Ange den 6-siffriga koden.": "Enter the 6-digit code.", "Ange den 6-siffriga koden från appen.": "Enter the 6-digit code from the app.", "Ange den 6-siffriga koden från autentiseringsappen.": "Enter the 6-digit code from the authenticator app.", "Om adressen är upplagd som administratör har vi skickat en kod. Kolla även skräpposten.": "If the address is set up as an administrator, we have sent a code. Check your spam folder too.", "Ange koden som autentiseringsappen visar just nu.": "Enter the code the authenticator app shows right now.", "Ange token.": "Enter the token.", "Du är utloggad.": "You are signed out.", "Sessionen har gått ut.": "The session has expired.", "Sessionen har gått ut. Logga in igen.": "The session has expired. Please sign in again.", "CSV-filen laddades ner.": "The CSV file was downloaded.", "Sparas permanent i Upstash.": "Stored permanently in Upstash.", "Sparas i en fil.": "Stored in a file.", "Sparas bara i minnet.": "Only stored in memory.", "Skickar…": "Sending…", "Loggar in…": "Signing in…", "Kontrollerar…": "Checking…", "Hämtar…": "Loading…", "Söker…": "Searching…", "Spärrar…": "Blocking…", "Häver…": "Lifting…", "Tar bort…": "Removing…", "Nollställer…": "Resetting…", "Raderar…": "Erasing…", "Aktiverar…": "Activating…", "token (reservläge)": "token (fallback)", "Ange ditt namn med bokstäver (2–100 tecken).": "Enter your name using letters (2–100 characters).", "Ange en giltig e-postadress.": "Enter a valid email address.", "Ange kundens namn eller företag (högst 100 tecken, inga specialtecken).": "Enter the customer's name or company (at most 100 characters, no special characters).", "Ange mellan 1 och 50 domäner.": "Enter between 1 and 50 domains.", "Anteckningen får vara högst 300 tecken, utan < och >.": "The note may be at most 300 characters, without < and >.", "Appen är redan registrerad. Logga in med koden från appen.": "The app is already registered. Sign in with the code from the app.", "Det finns redan ett konto för adressen.": "An account already exists for the address.", "Din nyckel kommer från ADMIN_TOTP i Render. Ändra den där.": "Your key comes from ADMIN_TOTP in Render. Change it there.", "Domänen finns inte i spärrlistan.": "The domain is not in the blocklist.", "Domänen är spärrad via miljövariabeln BLOCKLIST i Render. Ta bort den där.": "The domain is blocked via the BLOCKLIST environment variable in Render. Remove it there.", "Fel kod, eller så har koden gått ut.": "Wrong code, or the code has expired.", "Fel kod. Kontrollera att telefonens klocka går rätt och ange koden som appen visar just nu.": "Wrong code. Check that the phone's clock is correct and enter the code the app shows right now.", "För många anrop. Försök igen senare.": "Too many requests. Try again later.", "För många begäranden om kod. Försök igen senare.": "Too many code requests. Try again later.", "För många felaktiga försök. Begär en ny kod.": "Too many failed attempts. Request a new code.", "För många felaktiga försök. Börja om registreringen.": "Too many failed attempts. Start the registration again.", "För många försök. Försök igen senare.": "Too many attempts. Try again later.", "För många misslyckade försök. Försök igen senare.": "Too many failed attempts. Try again later.", "Inte inloggad, eller sessionen har gått ut.": "Not signed in, or the session has expired.", "Kontot finns inte.": "The account does not exist.", "Kontot har ingen registrerad app.": "The account has no registered app.", "Kopplingen finns inte.": "The link does not exist.", "Kopplingen gäller nu men kunde inte sparas permanent. Försök igen.": "The link applies now but could not be stored permanently. Try again.", "Kopplingen kommer från miljövariabeln OWNER_MAP i Render. Ändra den där.": "The link comes from the OWNER_MAP environment variable in Render. Change it there.", "Kunde inte läsa historiken från databasen. Försök igen.": "Could not read the history from the database. Try again.", "Kunde inte skapa nyckel.": "Could not create a key.", "Kunde inte skicka e-post just nu. Försök igen senare.": "Could not send email right now. Try again later.", "Kunde inte spara kontot. Försök igen.": "Could not save the account. Try again.", "Kunde inte spara registreringen. Försök igen.": "Could not save the registration. Try again.", "Nyckeln kommer från ADMIN_TOTP i Render. Ta bort den där.": "The key comes from ADMIN_TOTP in Render. Remove it there.", "Ogiltig begäran.": "Invalid request.", "Ogiltig domän. Ange till exempel example.org.": "Invalid domain. Enter for example example.org.", "Ogiltig e-postdomän. Ange till exempel foretag.se.": "Invalid email domain. Enter for example company.com.", "Otillåtet ursprung.": "Origin not allowed.", "Raderingen i databasen misslyckades. Försök igen.": "Erasure in the database failed. Try again.", "Registreringen har gått ut. Börja om.": "The registration has expired. Start again.", "Spärren gäller nu men kunde inte sparas permanent. Försök igen.": "The block applies now but could not be stored permanently. Try again.", "Tjänsten kan inte skicka fler koder idag. Försök igen i morgon.": "The service cannot send more codes today. Try again tomorrow.", "Tvåstegsverifiering är inte påslagen (ADMIN_MFA).": "Two-step verification is not on (ADMIN_MFA).", "namn@foretag.se": "name@company.com", "6 siffror": "6 digits", "Domän, e-post, namn eller IP": "Domain, email, name or IP", "namn@kund.se": "name@customer.com", "Kund AB": "Customer Ltd", "Avtal, fakturanummer …": "Contract, invoice number …", "foretag.se (eller en e-postadress)": "company.com (or an email address)", "Kod från e-posten": "Code from the email", "2. Kod från appen": "2. Code from the app", "2. Kod från e-posten": "2. Code from the email", "Har du redan registrerat appen? Använd koden från appen i stället": "Already registered the app? Use the code from the app instead", "Fortsätter…": "Continuing…", "Öppna Google Authenticator eller Microsoft Authenticator och ange koden som visas för CBOM-analys.": "Open Google Authenticator or Microsoft Authenticator and enter the code shown for CBOM-analys.", "Flera fel appkoder": "Several wrong app codes", "Appinloggning spärrad": "App sign-in locked", "Fortsätt": "Continue", "Ange koden från den app du använder i dag för att byta telefon.": "Enter the code from the app you use today to change phone.", "Kod från din nuvarande app": "Code from your current app", "Första gången, ny telefon eller har du inte appen till hands? Få en kod via e-post i stället": "First time, new phone, or don't have the app at hand? Get a code by email instead", "Du registrerar en ny telefon. Den app du har i dag slutar fungera när du aktiverar den nya.": "You are registering a new phone. The app you have today stops working when you activate the new one.", "Om adressen är upplagd som administratör har vi skickat en kod till e-posten. Kolla även skräpposten. Har du redan registrerat en app får du med koden registrera en ny telefon.": "If the address is set up as an administrator, we have sent a code to the email address. Check your spam folder too. If you have already registered an app, the code lets you register a new phone.", "Ny eller tappad telefon? Logga in med en kod via e-post (välj det vid inloggningen) och registrera den nya telefonen. Övriga administratörer får ett mejl om det. Har en administratör eller kund lämnat, eller misstänker du intrång? Nollställ appen här. Kommer du inte åt e-posten heller: sätt": "New or lost phone? Sign in with a code by email (choose it when signing in) and register the new phone. The other administrators get an email about it. Has an administrator or customer left, or do you suspect a breach? Reset the app here. Can't access the email either: set", "Inloggning med reservkod": "Sign-in with backup code", "Ny telefon via reservkod": "New phone via backup code", "Ny telefon": "New phone", "Tvåstegsverifiering är påslagen: du loggar in med koden från Google Authenticator eller Microsoft Authenticator. Första gången, eller om du har bytt eller tappat telefonen, får du i stället en kod via e-post och registrerar appen.": "Two-step verification is on: you sign in with the code from Google Authenticator or Microsoft Authenticator. The first time, or if you have changed or lost your phone, you get a code by email instead and register the app.", "Koden har redan använts. Varje kod från appen gäller bara en gång. Vänta tills appen visar en ny kod (högst 30 sekunder) och ange den.": "This code has already been used. Each code from the app works only once. Wait until the app shows a new code (at most 30 seconds) and enter it."};
+const RX=[
+ [/^(\d+) poster hittades( \(visar de 20 senaste, CSV-filen innehåller (\d+)\))?\.$/,m=>m[1]+" entries found"+(m[2]?" (showing the latest 20, the CSV file contains "+m[3]+")":"")+"."],
+ [/^Uppdaterad (\S+)\. (\d+) poster · sparas i (\d+) dagar · (.*)$/,m=>"Updated "+m[1]+". "+m[2]+" entries · kept for "+m[3]+" days · "+tr(m[4])],
+ [/^(\d+) konton( · Upstash är inte kopplat, så kontona försvinner vid omstart\.)?$/,m=>m[1]+" accounts"+(m[2]?" · Upstash is not connected, so the accounts disappear on restart.":"")],
+ [/^(\d+) poster raderades\.$/,m=>m[1]+" entries were erased."],
+ [/^(.+) är inte längre spärrad\.$/,m=>m[1]+" is no longer blocked."],
+ [/^(.+) är nu spärrad\.$/,m=>m[1]+" is now blocked."],
+ [/^Appen för (.+) är nollställd\.$/,m=>"The app for "+m[1]+" has been reset."],
+ [/^Ta bort kopplingen för (.+)\?$/,m=>"Remove the link for "+m[1]+"?"],
+ [/^Radera alla träffar permanent\?\n\nDet går inte att ångra\.$/,()=>"Erase all matches permanently?\n\nThis cannot be undone."],
+ [/^Häva spärren för (.+)\?\n\nDomänen kan då skannas igen\.$/,m=>"Lift the block for "+m[1]+"?\n\nThe domain can then be scanned again."],
+ [/^Nollställa autentiseringsappen för (.+)\?\n\n(Personen|Kunden) registrerar en ny app vid nästa inloggning med e-postkod\.$/,m=>"Reset the authenticator app for "+m[1]+"?\n\n"+(m[2]==="Kunden"?"The customer":"The person")+" will register a new app at the next sign-in with an email code."],
+ [/^Radera kundkontot för (.+)\?\n\nKontot och dess registrerade app tas bort\. Historiken finns kvar\.$/,m=>"Delete the customer account for "+m[1]+"?\n\nThe account and its registered app are removed. The history is kept."],
+ [/^Avaktivera (.+)\?\n\nKunden kan inte logga in eller skanna förrän kontot aktiveras igen\.$/,m=>"Deactivate "+m[1]+"?\n\nThe customer cannot sign in or scan until the account is activated again."],
+ [/^Fel (\d+)$/,m=>"Error "+m[1]],
+];
+function tr(s){
+  if(LANG!=="en"||!s)return s;
+  const k=s.trim();if(!k)return s;
+  let v=EN[k];
+  if(v===undefined)for(const [re,f] of RX){const m=k.match(re);if(m){v=f(m);break}}
+  return v===undefined?s:s.replace(k,v);
+}
+const TRATTR=["placeholder","aria-label","title"];
+function trNode(root){
+  if(LANG!=="en"||!root)return;
+  if(root.nodeType===3){const v=tr(root.nodeValue);if(v!==root.nodeValue)root.nodeValue=v;return}
+  if(root.nodeType!==1)return;
+  if(/^(SCRIPT|STYLE|CODE)$/.test(root.nodeName))return;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentNode&&n.parentNode.closest&&n.parentNode.closest("code,script,style")?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  let n;while(n=w.nextNode()){const v=tr(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}
+  for(const el of [root,...root.querySelectorAll("*")])for(const a of TRATTR)if(el.hasAttribute(a)){const v=tr(el.getAttribute(a));if(v!==el.getAttribute(a))el.setAttribute(a,v)}
+}
+if(LANG==="en"){
+  document.documentElement.lang="en";
+  const _confirm=window.confirm.bind(window);window.confirm=m=>_confirm(tr(m));
+  trNode(document.body);
+  new MutationObserver(ms=>{for(const m of ms){if(m.type==="characterData")trNode(m.target);else m.addedNodes.forEach(trNode)}}).observe(document.body,{childList:true,subtree:true,characterData:true});
+}
+document.querySelectorAll("#langSel [data-lang]").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.lang===LANG?"true":"false");b.onclick=()=>{if(b.dataset.lang===LANG)return;try{sessionStorage.setItem("cbom-lang",b.dataset.lang)}catch(e){}location.reload()}});
+
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const KT="cbom-admin-token",KE="cbom-admin-email";
+let TOKEN="",EMAIL="",LOGIN_ID="";let TOTP=false;
+const ss={get:k=>{try{return sessionStorage.getItem(k)||""}catch(e){return ""}},set:(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}},del:k=>{try{sessionStorage.removeItem(k)}catch(e){}}};
+
+function toast(t,kind){const el=$("#toast");$("#toastText").textContent=t;el.className="toast "+(kind||"");el.hidden=!t;if(t&&kind==="err")el.scrollIntoView({block:"nearest"})}
+$("#toastClose").onclick=()=>toast("");
+function busy(btn,on,label){if(btn.dataset.l===undefined)btn.dataset.l=btn.textContent;btn.disabled=on;btn.textContent=(on&&label)?label:btn.dataset.l}
+
+async function call(path,opt={}){
+  const h={"Content-Type":"application/json"};if(TOKEN)h["Authorization"]="Bearer "+TOKEN;
+  const r=await fetch(path,Object.assign({headers:h},opt));
+  if(opt.raw)return r;
+  let j={};try{j=await r.json()}catch(e){}
+  if(r.status===401&&TOKEN){signOut("Sessionen har gått ut. Logga in igen.");throw new Error("Sessionen har gått ut.")}
+  if(!r.ok)throw new Error(j.error||("Fel "+r.status));
+  return j;
+}
+
+function fmtTime(iso){const d=new Date(iso);if(isNaN(d))return esc(iso);return '<time datetime="'+esc(iso)+'" title="'+esc(iso.replace("T"," ").slice(0,19))+' UTC">'+d.toLocaleString("sv-SE",{dateStyle:"short",timeStyle:"medium"})+'</time>'}
+const EVL={scan:["Skanning","info"],verify:["Kod skickad","neu"],admin:["Admin","warn"],customer:["Kund","info"]};
+function evBadge(e){const v=EVL[e]||[e,"neu"];return '<span class="b '+v[1]+'">'+esc(v[0])+'</span>'}
+const RESL={ok:["Lyckades","ok"],code_sent:["Kod skickad","neu"],login:["Inloggning","neu"],search:["Sökning","neu"],csv:["CSV-export","neu"],block:["Spärr","warn"],"owner-set":["Koppling sparad","warn"],"gdpr-delete":["Dataskyddsradering","warn"],"owner-remove":["Koppling borttagen","warn"],"login-enroll":["Inloggning (registrering)","neu"],"login-recover":["Inloggning med reservkod","warn"],"mfa-recover":["Ny telefon via reservkod","bad"],"mfa-replace":["Ny telefon","warn"],"mfa-enroll":["App registrerad","warn"],"mfa-reset":["App nollställd","warn"],"customer-add":["Kund tillagd","warn"],"customer-activate":["Kund aktiverad","warn"],"customer-deactivate":["Kund avaktiverad","warn"],"customer-delete":["Kund raderad","bad"],"mfa-failures":["Flera fel appkoder","warn"],"mfa-locked":["Appinloggning spärrad","bad"],unblock:["Spärr hävd","warn"],blocked:["Spärrad","bad"],cooldown:["Väntetid","warn"],rate_limited:["Gräns nådd","warn"],email_required:["E-post krävs","warn"],lookup_failed:["Uppslag misslyckades","bad"],blocked_ip:["Intern adress","bad"],busy:["Upptagen","warn"]};
+function resBadge(r){const v=RESL[r]||[r,"neu"];return '<span class="b '+v[1]+'">'+esc(v[0])+'</span>'}
+
+function renderHistory(entries){
+  $("#rows").innerHTML=(entries||[]).map(e=>"<tr><td>"+fmtTime(e.time)+"</td><td>"+evBadge(e.event)+"</td><td class=wrapc>"+esc(e.host)+"</td><td class=wrapc>"+esc(e.email)+"</td><td>"+esc(e.name)+'</td><td class="mono">'+esc(e.ip)+"</td><td>"+resBadge(e.result)+"</td></tr>").join("");
+  $("#empty").hidden=!!(entries&&entries.length);
+}
+function renderAdminLog(entries){
+  $("#arows").innerHTML=(entries||[]).map(e=>"<tr><td>"+fmtTime(e.time)+"</td><td>"+esc(e.email)+(e.event==="customer"?' <span class="b info">kund</span>':"")+"</td><td>"+resBadge(e.result)+"</td><td class=wrapc>"+esc(e.host)+'</td><td class="mono">'+esc(e.ip)+"</td></tr>").join("");
+  $("#aempty").hidden=!!(entries&&entries.length);
+}
+const SRC={env:["Render (BLOCKLIST)","neu"],file:["Fil","info"],admin:["Admin","info"]};
+function renderBlocks(items){
+  items=items||[];
+  $("#blockCount").textContent=items.length;
+  $("#brows").innerHTML=items.map(i=>{const s=SRC[i.source]||[i.source,"neu"];
+    return "<tr><td>"+esc(i.domain)+'</td><td><span class="b '+s[1]+'">'+esc(s[0])+"</span></td><td>"+(i.removable?'<button class="danger" data-un="'+esc(i.domain)+'">Häv spärr</button>':'<span class="note">Ändras i Render</span>')+"</td></tr>"}).join("");
+  $("#bempty").hidden=items.length>0;
+  document.querySelectorAll("[data-un]").forEach(b=>b.onclick=()=>unblock(b.dataset.un,b));
+}
+function renderOwners(items){
+  items=items||[];
+  $("#orows").innerHTML=items.map(i=>{const s=SRC[i.source]||[i.source,"neu"];
+    return "<tr><td>"+esc(i.email_domain)+'</td><td class=wrapc>'+esc((i.domains||[]).join(", "))+'</td><td><span class="b '+s[1]+'">'+esc(s[0])+"</span></td><td>"+(i.removable?'<button class="danger" data-orm="'+esc(i.email_domain)+'">Ta bort</button>':'<span class="note">Ändras i Render (OWNER_MAP)</span>')+"</td></tr>"}).join("");
+  $("#oempty").hidden=items.length>0;
+  document.querySelectorAll("[data-orm]").forEach(b=>b.onclick=()=>removeOwner(b.dataset.orm,b));
+}
+async function loadOwners(){const j=await call("/admin/api/owners");renderOwners(j.items);$("#oinfo").textContent=storageNote(j.storage)}
+async function removeOwner(ed,btn){
+  if(!confirm("Ta bort kopplingen för "+ed+"?"))return;
+  busy(btn,true,"Tar bort…");
+  try{const j=await call("/admin/api/owners/remove",{method:"POST",body:JSON.stringify({email_domain:ed})});renderOwners(j.items);toast("Kopplingen är borttagen.","ok")}
+  catch(e){toast(e.message,"err");busy(btn,false)}
+}
+$("#osave").onclick=async()=>{
+  const ed=$("#oed").value.trim(),doms=$("#odoms").value.split(/[\s,;]+/).filter(Boolean);
+  if(!ed||!doms.length){toast("Ange e-postdomän och minst en domän.","err");return}
+  busy($("#osave"),true,"Sparar…");
+  try{const j=await call("/admin/api/owners",{method:"POST",body:JSON.stringify({email_domain:ed,domains:doms})});renderOwners(j.items);$("#oed").value="";$("#odoms").value="";toast("Kopplingen är sparad.","ok")}
+  catch(e){toast(e.message,"err")}finally{busy($("#osave"),false)}
+};
+let GD=[];
+function renderGdpr(j){
+  GD=j.sample||[];
+  $("#g-rows").innerHTML=GD.slice(-20).reverse().map(e=>"<tr><td>"+fmtTime(e.time)+"</td><td>"+evBadge(e.event)+"</td><td class=wrapc>"+esc(e.host)+"</td><td class=wrapc>"+esc(e.email)+"</td><td>"+esc(e.name)+'</td><td class="mono">'+esc(e.ip)+"</td><td>"+resBadge(e.result)+"</td></tr>").join("");
+  $("#g-empty").hidden=GD.length>0;
+  $("#g-info").textContent=j.matched+" poster hittades"+(GD.length>20?" (visar de 20 senaste, CSV-filen innehåller "+GD.length+")":"")+".";
+  $("#g-delete").disabled=!(j.matched>0);$("#g-export").disabled=!(j.matched>0);
+}
+function gdprBody(del){
+  const b={email:$("#g-email").value.trim(),ip:$("#g-ip").value.trim(),host:$("#g-host").value.trim(),delete:!!del};
+  if(!b.email&&!b.ip&&!b.host){toast("Ange minst en av e-postadress, IP-adress eller domän.","err");return null}
+  return JSON.stringify(b);
+}
+$("#g-preview").onclick=async()=>{
+  const b=gdprBody(false);if(!b)return;
+  busy($("#g-preview"),true,"Söker…");
+  try{renderGdpr(await call("/admin/api/gdpr",{method:"POST",body:b}))}catch(e){toast(e.message,"err")}finally{busy($("#g-preview"),false)}
+};
+$("#g-delete").onclick=async()=>{
+  const b=gdprBody(true);if(!b)return;
+  if(!confirm("Radera alla träffar permanent?\n\nDet går inte att ångra."))return;
+  busy($("#g-delete"),true,"Raderar…");
+  try{const j=await call("/admin/api/gdpr",{method:"POST",body:b});toast(j.deleted+" poster raderades.","ok");
+    renderGdpr(await call("/admin/api/gdpr",{method:"POST",body:gdprBody(false)}));loadHistory().catch(()=>{})}
+  catch(e){toast(e.message,"err")}finally{busy($("#g-delete"),false)}
+};
+function csvCell(v){v=String(v==null?"":v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}
+$("#g-export").onclick=()=>{
+  const rows=[["tid","handelse","domän","e-post","namn","ip","resultat"]].concat(GD.map(e=>[e.time,e.event,e.host,e.email,e.name,e.ip,e.result]));
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(csvCell).join(",")).join("\n")],{type:"text/csv"}));a.download="personuppgifter.csv";a.click();
+};
+function storageNote(s){
+  $("#memBanner").hidden=(s!=="memory");
+  return s==="upstash"?"Sparas permanent i Upstash.":s==="file"?"Sparas i en fil.":"Sparas bara i minnet.";
+}
+
+async function loadHistory(){
+  const j=await call("/admin/api/history?q="+encodeURIComponent($("#q").value.trim())+"&event="+encodeURIComponent($("#ev").value));
+  renderHistory(j.entries);
+  $("#info").textContent="Uppdaterad "+new Date().toLocaleTimeString("sv-SE")+". "+j.entries.length+" poster · sparas i "+j.retention_days+" dagar · "+storageNote(j.storage);
+}
+async function loadAdminLog(){const j=await call("/admin/api/history?event=admin,customer");renderAdminLog(j.entries)}
+async function loadBlocks(){const j=await call("/admin/api/block");renderBlocks(j.items);$("#blinfo").textContent=storageNote(j.storage)}
+
+async function unblock(d,btn){
+  if(!confirm("Häva spärren för "+d+"?\n\nDomänen kan då skannas igen."))return;
+  busy(btn,true,"Häver…");
+  try{const j=await call("/admin/api/unblock",{method:"POST",body:JSON.stringify({domain:d})});renderBlocks(j.items);toast(d+" är inte längre spärrad.","ok")}
+  catch(e){toast(e.message,"err");busy(btn,false)}
+}
+$("#block").onclick=async()=>{
+  const d=$("#dom").value.trim();if(!d){toast("Ange en domän, till exempel example.org.","err");$("#dom").focus();return}
+  busy($("#block"),true,"Spärrar…");
+  try{const j=await call("/admin/api/block",{method:"POST",body:JSON.stringify({domain:d})});renderBlocks(j.items);$("#dom").value="";toast(d+" är nu spärrad.","ok")}
+  catch(e){toast(e.message,"err")}finally{busy($("#block"),false)}
+};
+$("#dom").addEventListener("keydown",e=>{if(e.key==="Enter")$("#block").click()});
+
+$("#search").onclick=()=>{busy($("#search"),true);loadHistory().catch(e=>toast(e.message,"err")).finally(()=>busy($("#search"),false))};
+$("#q").addEventListener("keydown",e=>{if(e.key==="Enter")$("#search").click()});
+$("#ev").onchange=()=>$("#search").click();
+$("#csv").onclick=async()=>{
+  busy($("#csv"),true,"Hämtar…");
+  try{
+    const r=await call("/admin/api/history?format=csv&q="+encodeURIComponent($("#q").value.trim())+"&event="+encodeURIComponent($("#ev").value),{raw:true});
+    if(!r.ok)throw new Error("Fel "+r.status);
+    const a=document.createElement("a");a.href=URL.createObjectURL(await r.blob());a.download="scanhistorik.csv";a.click();
+    toast("CSV-filen laddades ner.","ok");
+  }catch(e){toast(e.message,"err")}finally{busy($("#csv"),false)}
+};
+
+function showTab(t,skip){
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t?"true":"false"));
+  for(const k of ["history","blocks","customers","owners","gdpr","adminlog","mfa"])$("#tab-"+k).hidden=(k!==t);
+  if(skip)return;
+  const q=t==="history"?loadHistory():t==="blocks"?loadBlocks():t==="owners"?loadOwners():t==="adminlog"?loadAdminLog():t==="mfa"?loadMFA():t==="customers"?loadCustomers():null;
+  if(q)q.catch(e=>toast(e.message,"err"));
+}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{showTab(b.dataset.tab);b.scrollIntoView({block:"nearest",inline:"nearest"})});
+// Varje cell får rubriken från sin kolumn, så att raderna kan visas som kort i mobilen.
+function labelRows(tb){const hs=[...tb.closest("table").querySelectorAll("thead th")].map(h=>h.textContent.trim());
+  tb.querySelectorAll("tr").forEach(tr=>[...tr.children].forEach((td,i)=>{if(hs[i])td.dataset.label=hs[i]}))}
+document.querySelectorAll(".scroll tbody").forEach(tb=>new MutationObserver(()=>labelRows(tb)).observe(tb,{childList:true}));
+
+function signedIn(){
+  $("#loginCard").hidden=true;$("#app").hidden=false;
+  $("#userChip").hidden=false;$("#userChip").textContent=EMAIL;$("#openScanner").hidden=false;$("#logout").hidden=false;
+}
+function signOut(msg){
+  TOKEN="";EMAIL="";LOGIN_ID="";ss.del(KT);ss.del(KE);
+  for(const id of ["#tok","#code","#totp","#email","#q","#dom","#oed","#odoms","#g-email","#g-ip","#g-host"])$(id).value="";
+  resetLogin();$("#mfaSelf").hidden=true;$("#selfEnrollBox").innerHTML="";
+  $("#loginCard").hidden=false;$("#app").hidden=true;
+  $("#userChip").hidden=true;$("#openScanner").hidden=true;$("#logout").hidden=true;
+  toast(msg||"","");
+}
+function resetLogin(){
+  for(const id of ["#code","#totp"])$(id).value="";
+  $("#code").readOnly=false;$("#totpField").hidden=true;$("#enrollStep").hidden=true;$("#enrollBox").innerHTML="";
+  $("#step2").hidden=true;$("#step1").hidden=false;$("#methodSwitch").hidden=true;$("#s2").textContent="2. Ange koden";
+  $("#s1").style.fontWeight="700";$("#s2").style.fontWeight="400";$("#s3").style.fontWeight="400";
+}
+function showTotpStep(){
+  $("#code").readOnly=true;$("#totpField").hidden=false;$("#s2").style.fontWeight="400";$("#s3").style.fontWeight="700";$("#totp").focus();
+}
+// Visar QR-kod, nyckel och fält för att bekräfta registreringen. done(j) anropas med svaret från servern.
+async function showEnroll(box,done,extra){
+  if(!box.innerHTML.trim())box.innerHTML='<p class="note">'+L("Skapar nyckel…","Creating key…")+'</p>';
+  const j=await call("/admin/api/mfa/setup",{method:"POST",body:JSON.stringify(extra||{})});
+  const grouped=j.secret.replace(/(.{4})/g,"$1 ").trim();
+  box.innerHTML='<div class="qrbox">'+qrSVG(j.uri,220)+'</div>'
+   +'<div style="flex:1 1 280px"><ol>'
+   +'<li>'+L("Öppna <b>Google Authenticator</b> eller <b>Microsoft Authenticator</b> i telefonen och tryck på <b>+</b>.","Open <b>Google Authenticator</b> or <b>Microsoft Authenticator</b> on your phone and tap <b>+</b>.")+'</li>'
+   +'<li>'+L("Välj <b>Skanna en QR-kod</b> och skanna koden till vänster.","Choose <b>Scan a QR code</b> and scan the code on the left.")+'</li>'
+   +'<li>'+L("Skriv in den 6-siffriga koden som appen visar.","Enter the 6-digit code the app shows.")+'</li></ol>'
+   +'<div class="row"><div class="field" style="max-width:220px"><label>'+L("Kod från appen","Code from the app")+'</label><input class="enrollCode" type="text" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="'+L("6 siffror","6 digits")+'"></div><button class="primary enrollGo">'+L("Aktivera","Activate")+'</button></div>'
+   +'<details><summary>'+L("Kan du inte skanna? Ange nyckeln manuellt","Can't scan? Enter the key manually")+'</summary><p class="note">'+L("Konto","Account")+': <b class="acct"></b></p><p class="keytxt"></p><p class="note">'+L("Välj tidsbaserad. Visa inte nyckeln för någon annan.","Choose time-based. Do not show the key to anyone else.")+'</p></details>'
+   +(j.storage==="memory"?'<p class="note" style="color:var(--warn)">'+L("Upstash är inte kopplat, så registreringen glöms när servern startas om.","Upstash is not connected, so the registration is forgotten when the server restarts.")+'</p>':'')
+   +'</div>';
+  box.querySelector(".acct").textContent=j.account;box.querySelector(".keytxt").textContent=grouped;
+  const inp=box.querySelector(".enrollCode"),btn=box.querySelector(".enrollGo");
+  const go=async()=>{
+    const totp=inp.value.replace(/\s/g,"");
+    if(!/^\d{6}$/.test(totp)){toast("Ange den 6-siffriga koden från appen.","err");inp.focus();return}
+    busy(btn,true,"Aktiverar…");
+    try{const r=await call("/admin/api/mfa/activate",{method:"POST",body:JSON.stringify({totp})});box.innerHTML="";await done(r)}
+    catch(e){toast(e.message,"err");inp.value="";inp.focus()}finally{if(btn.isConnected)busy(btn,false)}
+  };
+  btn.onclick=go;inp.addEventListener("keydown",e=>{if(e.key==="Enter")go()});
+  inp.focus();
+}
+async function startEnroll(token,email){
+  TOKEN=token;EMAIL=email;
+  $("#step2").hidden=true;$("#enrollStep").hidden=false;$("#s2").style.fontWeight="400";$("#s3").style.fontWeight="700";
+  try{await showEnroll($("#enrollBox"),async r=>{$("#enrollStep").hidden=true;await enter(r.token,r.email);toast("Appen är registrerad. Nästa gång loggar du in med bara koden från appen.","ok")})}
+  catch(e){toast(e.message,"err")}
+}
+async function loadMFA(){
+  const j=await call("/admin/api/mfa");
+  const ST={app:["Registrerad","ok"],env:["Från Render (ADMIN_TOTP)","info"],none:["Inte registrerad","warn"]};
+  $("#mfaInfo").textContent=j.mfa?"Påslagen. Administratörer och kunder loggar in med koden från appen. Den som inte har registrerat appen loggar in med en kod från e-posten och registrerar appen.":"Avstängd. Sätt ADMIN_MFA=required i Render för att kräva autentiseringsapp.";
+  $("#mrows").innerHTML=j.items.map(i=>{const v=ST[i.status]||[i.status,"neu"];
+    const act=i.status==="app"?(i.email===EMAIL?'<button data-self="change">Byt telefon</button> ':'')+'<button class="danger" data-reset="'+esc(i.email)+'">Nollställ</button>':(i.status==="none"&&i.email===EMAIL&&j.mfa?'<button data-self="register">Registrera</button>':"");
+    return "<tr><td class=wrapc>"+esc(i.email)+(i.email===EMAIL?' <span class="b neu">du</span>':"")+'</td><td><span class="b '+v[1]+'">'+esc(v[0])+"</span></td><td>"+act+"</td></tr>"}).join("");
+  $("#mrows").querySelectorAll("[data-reset]").forEach(b=>b.onclick=async()=>{
+    const em=b.dataset.reset;
+    if(!confirm("Nollställa autentiseringsappen för "+em+"?\n\nPersonen registrerar en ny app vid nästa inloggning med e-postkod."))return;
+    busy(b,true,"Nollställer…");
+    try{await call("/admin/api/mfa",{method:"POST",body:JSON.stringify({email:em})});toast("Appen för "+em+" är nollställd.","ok");await loadMFA()}catch(e){toast(e.message,"err")}finally{if(b.isConnected)busy(b,false)}
+  });
+  $("#mrows").querySelectorAll("[data-self]").forEach(b=>b.onclick=async()=>{
+    $("#mfaSelf").hidden=false;const box=$("#selfEnrollBox");
+    const done=async r=>{TOKEN=r.token;ss.set(KT,r.token);$("#mfaSelf").hidden=true;box.innerHTML="";toast("Den nya telefonen är registrerad. Ta bort det gamla kontot i den gamla appen.","ok");await loadMFA()};
+    const reg=b.dataset.self==="register";
+    if(reg){try{await showEnroll(box,done)}catch(e){toast(e.message,"err")}return}
+    // Byte av telefon: kräver koden från den app som används i dag.
+    box.innerHTML='<div class="row"><div class="field" style="max-width:260px"><label>'+L("Kod från din nuvarande app","Code from your current app")+'</label><input class="curCode" type="text" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="'+L("6 siffror","6 digits")+'"></div><button class="primary curGo">'+L("Fortsätt","Continue")+'</button></div><p class="note">'+L("För att byta telefon behöver du koden från den app du använder i dag. Har du tappat telefonen? Be en annan administratör nollställa din app.","To change phone you need the code from the app you use today. Lost your phone? Ask another administrator to reset your app.")+'</p>';
+    const inp=box.querySelector(".curCode"),go=box.querySelector(".curGo");
+    const next=async()=>{const totp=inp.value.replace(/\s/g,"");if(!/^\d{6}$/.test(totp)){toast("Ange den 6-siffriga koden från appen.","err");inp.focus();return}
+      go.disabled=true;try{await showEnroll(box,done,{totp})}catch(e){toast(e.message,"err");if(go.isConnected){go.disabled=false;inp.value="";inp.focus()}}};
+    go.onclick=next;inp.addEventListener("keydown",e=>{if(e.key==="Enter")next()});inp.focus();
+  });
+}
+function fmtShort(iso){if(!iso)return "–";const d=new Date(iso);return isNaN(d)?esc(iso):d.toLocaleString("sv-SE",{dateStyle:"short",timeStyle:"short"})}
+function renderCustomers(j){
+  const A={app:["Registrerad","ok"],env:["Från Render","info"],none:["Inte registrerad","warn"]};
+  $("#c-rows").innerHTML=j.items.map(c=>{const a=A[c.app]||[c.app,"neu"];
+    return "<tr><td class=wrapc>"+esc(c.email)+"</td><td class=wrapc>"+esc(c.name)+"</td><td>"+(c.active?'<span class="b ok">Aktiv</span>':'<span class="b bad">Avaktiverad</span>')+"</td><td>"+(j.mfa?'<span class="b '+a[1]+'">'+esc(a[0])+"</span>":"–")+"</td><td>"+fmtShort(c.last_login)+"</td><td>"+fmtShort(c.created)+'<br><span class="note">'+esc(c.created_by)+"</span></td><td class=wrapc>"+esc(c.note)+"</td><td>"
+      +'<button data-act="'+(c.active?"off":"on")+'" data-email="'+esc(c.email)+'">'+(c.active?"Avaktivera":"Aktivera")+"</button> "
+      +(c.app==="app"?'<button data-act="reset" data-email="'+esc(c.email)+'">Nollställ app</button> ':"")
+      +'<button class="danger" data-act="del" data-email="'+esc(c.email)+'">Radera</button></td></tr>'}).join("");
+  $("#c-empty").hidden=j.items.length>0;
+  $("#c-info").textContent=j.items.length+" konton"+(j.storage==="memory"?" · Upstash är inte kopplat, så kontona försvinner vid omstart.":"");
+  $("#c-rows").querySelectorAll("button[data-act]").forEach(b=>b.onclick=()=>customerAction(b));
+}
+async function loadCustomers(){renderCustomers(await call("/admin/api/customers"))}
+async function customerAction(b){
+  const em=b.dataset.email,act=b.dataset.act;
+  if(act==="del"&&!confirm("Radera kundkontot för "+em+"?\n\nKontot och dess registrerade app tas bort. Historiken finns kvar."))return;
+  if(act==="off"&&!confirm("Avaktivera "+em+"?\n\nKunden kan inte logga in eller skanna förrän kontot aktiveras igen."))return;
+  if(act==="reset"&&!confirm("Nollställa autentiseringsappen för "+em+"?\n\nKunden registrerar en ny app vid nästa inloggning med e-postkod."))return;
+  busy(b,true,"…");
+  try{
+    if(act==="del")renderCustomers(await call("/admin/api/customers/delete",{method:"POST",body:JSON.stringify({email:em})}));
+    else if(act==="reset"){await call("/admin/api/mfa",{method:"POST",body:JSON.stringify({email:em})});await loadCustomers()}
+    else renderCustomers(await call("/admin/api/customers/update",{method:"POST",body:JSON.stringify({email:em,active:act==="on"})}));
+    toast({del:"Kontot är raderat.",reset:"Appen är nollställd.",off:"Kontot är avaktiverat.",on:"Kontot är aktiverat."}[act],"ok");
+  }catch(e){toast(e.message,"err")}finally{if(b.isConnected)busy(b,false)}
+}
+$("#c-add").onclick=async()=>{
+  const email=$("#c-email").value.trim(),name=$("#c-name").value.trim(),note=$("#c-note").value.trim();
+  if(!email||!name){toast("Fyll i e-postadress och namn.","err");return}
+  busy($("#c-add"),true,"Sparar…");
+  try{renderCustomers(await call("/admin/api/customers",{method:"POST",body:JSON.stringify({email,name,note})}));for(const id of ["#c-email","#c-name","#c-note"])$(id).value="";toast("Kunden är tillagd. Be kunden logga in på /konto.html.","ok")}
+  catch(e){toast(e.message,"err")}finally{busy($("#c-add"),false)}
+};
+async function enter(token,email){
+  TOKEN=token;EMAIL=email;
+  await Promise.all([loadHistory(),loadBlocks(),loadOwners()]);
+  ss.set(KT,token);ss.set(KE,email);signedIn();showTab("history",true);
+}
+$("#logout").onclick=()=>signOut("Du är utloggad.");
+$("#openScanner").onclick=()=>{location.href="/"};
+
+// METHOD: "app" = kod från autentiseringsappen (standard när tvåstegsverifiering är på), "email" = kod via e-post.
+let METHOD="email";
+function setMethod(m){
+  METHOD=m;const app=m==="app";
+  $("#codeLabel").textContent=app?"Kod från autentiseringsappen":"Kod från e-posten";
+  $("#s2").textContent=app?"2. Kod från appen":"2. Kod från e-posten";
+  $("#methodSwitch").hidden=!TOTP;$("#toEmail").hidden=!app;$("#toApp").hidden=app;
+}
+async function startLogin(m,btn){
+  const email=$("#email").value.trim();if(!email){toast("Ange din e-postadress.","err");$("#email").focus();return}
+  busy(btn,true,m==="app"?"Fortsätter…":"Skickar…");
+  try{const j=await call("/admin/api/login/start",{method:"POST",body:JSON.stringify({email,method:m})});
+    LOGIN_ID=j.id;setMethod(m);$("#code").value="";
+    $("#step1").hidden=true;$("#step2").hidden=false;$("#s1").style.fontWeight="400";$("#s2").style.fontWeight="700";$("#code").focus();
+    toast(m==="app"?"Öppna Google Authenticator eller Microsoft Authenticator och ange koden som visas för CBOM-analys."
+      :(TOTP?"Om adressen är upplagd som administratör har vi skickat en kod till e-posten. Kolla även skräpposten. Har du redan registrerat en app får du med koden registrera en ny telefon."
+            :"Om adressen är upplagd som administratör har vi skickat en kod. Kolla även skräpposten."),"")
+  }catch(e){toast(e.message,"err")}finally{busy(btn,false)}
+}
+$("#sendCode").onclick=()=>startLogin(TOTP?"app":"email",$("#sendCode"));
+$("#toEmail").onclick=()=>startLogin("email",$("#toEmail"));
+$("#toApp").onclick=()=>startLogin("app",$("#toApp"));
+$("#backBtn").onclick=()=>{resetLogin();$("#email").focus()};
+$("#confirmCode").onclick=async()=>{
+  const code=$("#code").value.replace(/\s/g,"");if(!/^\d{6}$/.test(code)){toast("Ange den 6-siffriga koden.","err");$("#code").focus();return}
+  const totp=$("#totp").value.replace(/\s/g,"");
+  const askTotp=!$("#totpField").hidden;
+  if(askTotp&&!/^\d{6}$/.test(totp)){toast("Ange den 6-siffriga koden från autentiseringsappen.","err");$("#totp").focus();return}
+  busy($("#confirmCode"),true,askTotp?"Loggar in…":"Kontrollerar…");
+  try{const j=await call("/admin/api/login/confirm",{method:"POST",body:JSON.stringify({id:LOGIN_ID,code,totp:askTotp?totp:""})});
+    if(j.need_totp){showTotpStep();toast("Ange koden som autentiseringsappen visar just nu.","");return}
+    if(j.enroll){toast("");$("#replaceNote").hidden=!j.replace;await startEnroll(j.token,j.email);return}
+    toast("");await enter(j.token,j.email)
+  }catch(e){toast(e.message,"err");TOKEN=""}finally{busy($("#confirmCode"),false);$("#totp").value=""}
+};
+$("#code").addEventListener("keydown",e=>{if(e.key==="Enter")$("#confirmCode").click()});
+$("#totp").addEventListener("keydown",e=>{if(e.key==="Enter")$("#confirmCode").click()});
+$("#email").addEventListener("keydown",e=>{if(e.key==="Enter")$("#sendCode").click()});
+$("#login").onclick=async()=>{
+  const t=$("#tok").value.trim();$("#tok").value="";
+  if(!t){toast("Ange token.","err");return}
+  busy($("#login"),true,"Loggar in…");
+  try{await enter(t,"token (reservläge)");toast("")}catch(e){TOKEN="";toast(e.message,"err")}finally{busy($("#login"),false)}
+};
+$("#tok").addEventListener("keydown",e=>{if(e.key==="Enter")$("#login").click()});
+// BesaID: servern startar inloggningen och räknar fram QR-koden varje sekund
+// (hemligheten lämnar aldrig servern). Status hämtas varannan sekund.
+let BESAID=null;
+function besaidStop(){if(BESAID){clearInterval(BESAID.qr);clearTimeout(BESAID.poll);BESAID=null}$("#besaidBox").hidden=true;$("#besaidBtn").hidden=false;$("#besaidHelp").hidden=false;busy($("#besaidBtn"),false)}
+async function besaidQR(){
+  if(!BESAID)return;
+  try{const j=await call("/admin/api/besaidrp/qr?id="+encodeURIComponent(BESAID.id));if(BESAID)$("#besaidQR").innerHTML=qrSVG(j.qr,220)}catch(e){}
+}
+async function besaidPoll(){
+  if(!BESAID)return;const id=BESAID.id;
+  let j;try{j=await call("/admin/api/besaidrp/status",{method:"POST",body:JSON.stringify({id})})}catch(e){j={status:"pending",message:e.message}}
+  if(!BESAID||BESAID.id!==id)return;
+  if(j.status==="complete"){besaidStop();toast("");await enter(j.token,j.email);return}
+  if(j.status==="failed"){besaidStop();toast(j.message||"Inloggningen med BesaID avbröts.","err");return}
+  $("#besaidStatus").textContent=j.message||"";
+  BESAID.poll=setTimeout(besaidPoll,2000);
+}
+$("#besaidBtn").onclick=async()=>{
+  besaidStop();busy($("#besaidBtn"),true,"Startar…");
+  try{const j=await call("/admin/api/besaidrp/start",{method:"POST",body:"{}"});
+    BESAID={id:j.id};$("#besaidStatus").textContent=j.message||"";
+    $("#besaidBtn").hidden=true;$("#besaidHelp").hidden=true;$("#besaidBox").hidden=false;toast("");
+    await besaidQR();BESAID.qr=setInterval(besaidQR,1000);BESAID.poll=setTimeout(besaidPoll,2000);
+  }catch(e){toast(e.message,"err");besaidStop()}
+};
+$("#besaidCancel").onclick=async()=>{const id=BESAID&&BESAID.id;besaidStop();if(id){try{await call("/admin/api/besaidrp/cancel",{method:"POST",body:JSON.stringify({id})})}catch(e){}}};
+
+for(const [ids,btn] of [[["#g-email","#g-ip","#g-host"],"#g-preview"],[["#oed","#odoms"],"#osave"],[["#c-email","#c-name","#c-note"],"#c-add"]])ids.forEach(i=>$(i).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$(btn).click()}}));
+(async function init(){
+  try{
+    const r=await fetch("/admin/api/config");if(!r.ok)throw 0;const c=await r.json();
+    $("#emailLogin").hidden=!c.email_login;$("#tokenLogin").hidden=!c.token_login;
+    TOTP=!!(c.mfa||c.totp);$("#totpNote").hidden=!TOTP;
+    if(TOTP)$("#code").maxLength=7;
+    $("#noAdmin").hidden=!!(c.email_login||c.token_login);
+    $("#besaidLogin").hidden=!c.besaid_rp;$("#besaidOr").hidden=!c.email_login;
+  }catch(e){$("#noAdmin").hidden=false}
+  const t=ss.get(KT),m=ss.get(KE);
+  if(t){try{await enter(t,m||"admin")}catch(e){signOut("")}}
+})();
+</script>
+</body>
+</html>

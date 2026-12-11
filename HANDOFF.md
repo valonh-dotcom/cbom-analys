@@ -6,6 +6,7 @@
 - Webbsidan och adminsidan är provkörda i Chromium (flöde, engelska, portar, XSS med skadlig CBOM-fil, certifikatfynd).
 
 ## Inte verifierat
+- `/admin2.html` (BesaID direkt mot RP-API:t med CBOM-certifikatet): testad mot en falsk orderserver i GitHub Actions (Go 1.27), inte mot riktiga BesaID. Se `RENDER.md`, avsnitt 18. Claude-miljön har bara Go 1.24, så Go-testerna för ML-DSA körs bara i Actions. Go 1.27 tog bort GODEBUG `tls3des` och `tlsrsakex`; skannern sätter de gamla sviterna uttryckligen och borde fortfarande hitta 3DES och RSA-nyckelutbyte, men kontrollera med en riktig skanning mot en sådan server.
 - Inloggning med BesaID för administratörer (gren `admin1`, OIDC via besaid-oidc): testad mot en falsk OIDC-provider (lyckat flöde och 23 avvisningsfall), inte mot riktiga besaid-oidc. Se `RENDER.md`, avsnitt 17.
 - En riktig skanning mot en publik webbplats (görs på Render efter driftsättning).
 - Att `TRUST_PROXY_HEADER=CF-Connecting-IP` inte kan förfalskas på Render. Kontrollera med `ENABLE_WHOAMI=true` och stäng sedan av.
