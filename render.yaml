@@ -56,6 +56,14 @@ services:
         sync: false
       - key: BESAID_OIDC_REDIRECT_URIS
         sync: false            # https://<värd>/admin/api/besaid/callback, kommaseparerade
+      - key: BESAID_SERVER_URL
+        sync: false            # valfritt: BesaID direkt mot RP-API:t på /admin2.html (RENDER.md, avsnitt 18)
+      - key: BESAID_RP_CERT
+        sync: false            # e-tjänstcertifikatet (PEM) från BesaID:s RP-register
+      - key: BESAID_RP_KEY
+        sync: false            # e-tjänstens privata nyckel (PEM, PKCS#8 seed-only), hemlig
+      - key: BESAID_USER_CA_CERT
+        sync: false            # BesaID:s Användar-CA (PEM)
       - key: ADMIN_TOKEN
         sync: false            # valfritt reservlösenord till admin (minst 20 tecken). Lämna tom om du inte vill ha det.
     # Historik som överlever omstarter kräver en betald plan och en disk. Avkommentera då:

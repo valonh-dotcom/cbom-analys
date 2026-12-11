@@ -178,3 +178,20 @@ CBOM-analys är en vanlig OIDC-klient hos BesaID:s inloggningstjänst (`besaid-o
 
 Inloggningen loggas i adminloggen som `login-besaid` (eller `login-besaid-denied` om adressen inte är administratör). Sessionen gäller i 30 minuter, som vid övriga inloggningar. Klienthemligheten byts genom att köra steg 1 igen med `rotateSecret = $true`.
 
+## 18. BesaID direkt mot RP-API:t (`/admin2.html`)
+
+`/admin2.html` är samma admin, men inloggningen med BesaID går direkt mot BesaID:s RP-API i stället för via besaid-oidc. Sidan visar en QR-kod som du skannar med BesaID-appen, som visar *Logga in som administratör i CBOM-analys*. Båda sidorna kan vara på samtidigt, och en session gäller på båda.
+
+CBOM-analys är då en egen e-tjänst i BesaID med ett ML-DSA-65-certifikat från BesaID:s RP-register (namnet i certifikatet, `CBOM`, visas i appen). CBOM-analys kontrollerar resultatet själv: underskriften (ML-DSA-65, och EC-delen för hybridtelefoner), kedjan till BesaID:s Användar-CA, att det är en legitimering för just den här ordern med CBOM-analys namn och text, samt spärrstatus hos BesaID (nekas om den inte går att kontrollera).
+
+Lägg in i Render, under **Environment**:
+
+| Variabel | Värde |
+|---|---|
+| `BESAID_SERVER_URL` | BesaID:s orderserver, samma adress som `EID_SERVER_URL` i BesaID:s tjänster |
+| `BESAID_RP_CERT` | certifikatet från mejlet (eller `certs/cbom.crt` i RP-registret), hela PEM-blocket |
+| `BESAID_RP_KEY` | innehållet i `cbom.key` (PKCS#8, seed-only). Hemlig: bara i Render, aldrig i repot, mejl eller chatt |
+| `BESAID_USER_CA_CERT` | BesaID:s Användar-CA (PEM), samma som `EID_USER_CA_CERT` i BesaID:s tjänster |
+
+Spara. Loggen visar e-tjänstens namn och när certifikatet går ut, och knappen **Logga in med BesaID** visas på `/admin2.html`. Förnya certifikatet i god tid (det förnyas automatiskt i RP-registret så länge samma CSR står kvar, och kommer då på mejl): byt `BESAID_RP_CERT` i Render. Inloggningen loggas som `login-besaid` precis som på `/admin.html`.
+

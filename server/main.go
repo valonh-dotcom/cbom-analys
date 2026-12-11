@@ -362,7 +362,8 @@ type server struct {
 	mfaPend   map[string]*mfaPending // påbörjade registreringar
 	customers map[string]*customer   // kundkonton med obegränsade skanningar
 	mailSync  bool                   // skicka e-post direkt i stället för i bakgrunden (tester)
-	besaid    *besaidOIDC            // inloggning för administratörer med BesaID (nil = av)
+	besaid    *besaidOIDC            // inloggning för administratörer med BesaID via OIDC, /admin.html (nil = av)
+	besaidRP  *besaidRP              // inloggning med BesaID direkt mot RP-API:t, /admin2.html (nil = av)
 }
 
 func (s *server) mac(msg string) string {
@@ -1689,7 +1690,7 @@ func (s *server) mfaNotice(email, what string) {
 
 func (s *server) handleAdminConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, obj{"email_login": len(s.cfg.adminEmails) > 0, "token_login": s.cfg.adminToken != "", "totp": s.cfg.adminMFA, "mfa": s.cfg.adminMFA,
-		"besaid": s.besaid != nil && len(s.cfg.adminEmails) > 0})
+		"besaid": s.besaid != nil && len(s.cfg.adminEmails) > 0, "besaid_rp": s.besaidRP != nil && len(s.cfg.adminEmails) > 0})
 }
 
 // handleAdminLoginStart och handleAccountLoginStart svarar alltid likadant, så att ingen kan ta reda
@@ -3446,6 +3447,15 @@ func main() {
 		s.besaid = besaid
 		log.Printf("Inloggning med BesaID för administratörer är på (%s).", besaid.issuer)
 	}
+	besaidRP, err := newBesaidRP(os.Getenv("BESAID_SERVER_URL"), os.Getenv("BESAID_RP_CERT"), os.Getenv("BESAID_RP_KEY"),
+		os.Getenv("BESAID_USER_CA_CERT"), time.Now())
+	if err != nil {
+		log.Fatalf("BesaID (RP): %v", err)
+	}
+	if besaidRP != nil {
+		s.besaidRP = besaidRP
+		log.Printf("Inloggning med BesaID direkt mot RP-API:t är på, /admin2.html (e-tjänst %q, certifikatet gäller till %s).", besaidRP.name, besaidRP.cert.NotAfter.Format("2006-01-02"))
+	}
 	if cfg.upstashURL != "" {
 		s.db = &upstash{url: cfg.upstashURL, token: cfg.upstashToken, hc: &http.Client{Timeout: 8 * time.Second}}
 		log.Println("Historik och spärrlista sparas i Upstash Redis.")
@@ -3505,6 +3515,12 @@ func main() {
 			mux.HandleFunc("/admin/api/besaid/start", s.handleBesaidStart)
 			mux.HandleFunc("/admin/api/besaid/callback", s.handleBesaidCallback)
 			mux.HandleFunc("/admin/api/besaid/finish", s.handleBesaidFinish)
+		}
+		if s.besaidRP != nil {
+			mux.HandleFunc("/admin/api/besaidrp/start", s.handleBesaidRPStart)
+			mux.HandleFunc("/admin/api/besaidrp/qr", s.handleBesaidRPQR)
+			mux.HandleFunc("/admin/api/besaidrp/status", s.handleBesaidRPStatus)
+			mux.HandleFunc("/admin/api/besaidrp/cancel", s.handleBesaidRPCancel)
 		}
 	}
 	if s.mail != nil {

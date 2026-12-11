@@ -2,6 +2,8 @@
 
 ## Kommande
 
+- Ny sida `/admin2.html`: samma admin, men inloggningen med BesaID går direkt mot BesaID:s RP-API med CBOM-analys eget ML-DSA-65-certifikat och en QR-kod på sidan. CBOM-analys kontrollerar underskriften, kedjan och spärrstatusen själv, se `RENDER.md`, avsnitt 18.
+- Servern kräver nu Go 1.27 (ML-DSA i standardbiblioteket).
 - Administratörer kan logga in med BesaID (knappen **Logga in med BesaID** i admin). BesaID räcker ensam, utan e-postkod eller kod från autentiseringsappen. Kopplingen går via BesaID:s inloggningstjänst med OIDC (code flow med PKCE), se `RENDER.md`, avsnitt 17.
 
 ## 0.2.0
