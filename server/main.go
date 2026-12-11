@@ -1,5 +1,3 @@
-//go:debug tls3des=1
-//go:debug tlsrsakex=1
 //go:debug tlssha1=1
 //go:debug x509negativeserial=1
 
@@ -2932,6 +2930,9 @@ func pause(ctx context.Context) {
 	}
 }
 
+// legacySuiteIDs listar alla sviter för TLS 1.2 och äldre, även osäkra (3DES, RSA-nyckelutbyte).
+// De sätts uttryckligen i tls.Config.CipherSuites vid skanningen, så de fungerar utan
+// GODEBUG tls3des/tlsrsakex (de styrde bara standardlistan och togs bort i Go 1.27).
 func legacySuiteIDs() []uint16 {
 	var ids []uint16
 	add := func(list []*tls.CipherSuite) {
